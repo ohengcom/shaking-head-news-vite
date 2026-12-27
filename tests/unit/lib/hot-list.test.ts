@@ -128,7 +128,7 @@ describe('hot-list v3 client and parser', () => {
     expect(items[0].title).toBe('知乎热榜条目')
     expect(serviceFetch).toHaveBeenCalledTimes(1)
     expect((serviceFetch.mock.calls[0]?.[0] as Request).url).toBe(
-      'https://sixty-s-api.internal/v3/zhihu'
+      'https://sixty-s-api.internal/v3/zhihu?limit=30'
     )
     expect(mockFetch).not.toHaveBeenCalled()
   })
@@ -167,10 +167,10 @@ describe('hot-list v3 client and parser', () => {
     expect(cached[0]?.title).toBe('恢复后条目')
     expect(mockFetch).toHaveBeenCalledTimes(2)
 
-    // Forced refresh bypasses cache and passes ?refresh=1
+    // Forced refresh bypasses cache and passes ?forceUpdate=true
     const refreshed = await getHotList('toutiao', { refresh: true })
     expect(refreshed[0]?.title).toBe('强制刷新条目')
     expect(mockFetch).toHaveBeenCalledTimes(3)
-    expect(String(mockFetch.mock.calls[2]?.[0])).toContain('refresh=1')
+    expect(String(mockFetch.mock.calls[2]?.[0])).toContain('forceUpdate=true')
   })
 })

@@ -4,7 +4,7 @@
 
 - Client: Vite SPA rendered in the browser with React Router 7 Data Router
 - API: Cloudflare Worker powered by Hono
-- Upstream Hot Lists & AI/IT News: Private self-hosted `sixty-s-api` Worker (`workers/sixty-s-api/`) called via Cloudflare Service Binding (`SIXTY_S_API`), with optional `HOT_LIST_API_BASE_URL` override
+- Upstream Hot Lists & AI/IT News: Standalone self-hosted full `vikiboss/60s` (`60s`) Worker called via Cloudflare Service Binding (`SIXTY_S_API`), with optional `HOT_LIST_API_BASE_URL` override
 - Persistence: Per-user SQLite Durable Objects (`USER_COORDINATION`) with lazy legacy KV (`APP_SETTINGS_KV`) import and fallback
 - Auth: Better Auth mounted at `/api/auth/*` (using bounded Durable Object shards for secondary storage)
 - Observability: Cloudflare Workers observability enabled in `wrangler.jsonc`
@@ -31,7 +31,7 @@ Cache API is edge-local, so a cold region can return static HTML while the Worke
 - `src/app/App.tsx`: SPA shell plus the React Router Data Router configuration
 - `src/styles/globals.css`: active shared stylesheet for the SPA
 - `worker/`: Cloudflare Worker entry and HTTP routing
-- `workers/sixty-s-api/`: private auxiliary Cloudflare Worker serving `/v3/*` hot-list and AI/IT news feeds over Service Binding (`SIXTY_S_API`)
+- `.github/workflows/deploy-60s-worker.yml`: builds and deploys the standalone full `vikiboss/60s` (`60s`) Worker bound via `SIXTY_S_API`
 - `worker-configuration.d.ts`: generated Worker binding types from `wrangler types`
 - `components/`: shared UI and feature components used by the SPA
 - `lib/actions/`: Worker-side business logic

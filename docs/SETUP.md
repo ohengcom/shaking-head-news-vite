@@ -79,10 +79,11 @@ Persistent user settings, reading stats, rate limits, and Pro custom RSS sources
 per-user SQLite Durable Objects (`USER_COORDINATION`). Legacy keys in `APP_SETTINGS_KV`
 are imported lazily at most once per key and kept as a local fallback.
 
-Preset hot lists and AI/IT news are served through the private `sixty-s-api` Worker bound
-via the `SIXTY_S_API` Service Binding (`workers/sixty-s-api/wrangler.jsonc`), which Vite
-also boots automatically as an auxiliary Worker during `npm run dev`. If you run an
-external 60s API instance instead, set `HOT_LIST_API_BASE_URL` (supports `/v3` and `/v2`).
+Preset hot lists and AI/IT news are served through the standalone full `vikiboss/60s`
+Worker (`60s`, deployed via `.github/workflows/deploy-60s-worker.yml`) bound via the
+`SIXTY_S_API` Service Binding. For local development or self-hosting against an external
+60s API instance (such as `https://60s.oheng.com/v3` or Docker `vikiboss/60s:latest`),
+set `HOT_LIST_API_BASE_URL` (supports `/v3` and `/v2`).
 
 Create production and preview KV namespaces:
 

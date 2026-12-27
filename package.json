@@ -34,7 +34,7 @@
     "build": "vite build",
     "preview": "vite preview --host --port 3001",
     "start": "vite preview --host --port 3001",
-    "deploy": "vite build && wrangler deploy -c workers/sixty-s-api/wrangler.jsonc && wrangler deploy",
+    "deploy": "vite build && wrangler deploy",
     "check": "npm run lint && npm run type-check && npm test && npm run test:workers && npm run build",
     "types:worker": "wrangler types worker-configuration.d.ts --env-interface CloudflareEnv --include-runtime false --env-file .env.example",
     "lint": "eslint . --ext .ts,.tsx,.js,.jsx",

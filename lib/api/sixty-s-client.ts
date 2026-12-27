@@ -9,11 +9,36 @@ export interface SixtySRequestTarget {
   viaServiceBinding: boolean
 }
 
+export interface SixtySRequestOptions {
+  timeoutMs?: number
+  refresh?: boolean
+  query?: Record<string, string>
+}
+
 function normalizePath(v3Path: string): string {
   return v3Path.replace(/^\/+/, '')
 }
 
-function buildExternalUrl(baseUrl: string, v3Path: string, refresh?: boolean): string {
+function applyQueryParams(url: URL, options: SixtySRequestOptions, isV2: boolean): void {
+  if (options.query) {
+    for (const [key, value] of Object.entries(options.query)) {
+      if (isV2 && key === 'limit') {
+        continue
+      }
+      url.searchParams.set(key, value)
+    }
+  }
+
+  if (options.refresh) {
+    url.searchParams.set(isV2 ? 'refresh' : 'forceUpdate', isV2 ? '1' : 'true')
+  }
+}
+
+function buildExternalUrl(
+  baseUrl: string,
+  v3Path: string,
+  options: SixtySRequestOptions = {}
+): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '')
   const cleanPath = normalizePath(v3Path)
   const isV2Base = /\/v2$/i.test(trimmed)
@@ -23,18 +48,18 @@ function buildExternalUrl(baseUrl: string, v3Path: string, refresh?: boolean): s
     hasVersionSuffix ? `${trimmed}/${resolvedPath}` : `${trimmed}/v3/${resolvedPath}`
   )
 
-  if (refresh) {
-    url.searchParams.set('refresh', '1')
-  }
-
+  applyQueryParams(url, options, isV2Base)
   return url.toString()
 }
 
-export function resolveSixtySTarget(v3Path: string, refresh?: boolean): SixtySRequestTarget {
+export function resolveSixtySTarget(
+  v3Path: string,
+  options: SixtySRequestOptions = {}
+): SixtySRequestTarget {
   const configuredBaseUrl = getEnvValue('HOT_LIST_API_BASE_URL')
   if (configuredBaseUrl) {
     return {
-      url: buildExternalUrl(configuredBaseUrl, v3Path, refresh),
+      url: buildExternalUrl(configuredBaseUrl, v3Path, options),
       viaServiceBinding: false,
     }
   }
@@ -42,9 +67,7 @@ export function resolveSixtySTarget(v3Path: string, refresh?: boolean): SixtySRe
   const serviceBinding = getCurrentEnv()?.SIXTY_S_API
   if (serviceBinding && typeof serviceBinding.fetch === 'function') {
     const url = new URL(`${SERVICE_BINDING_ORIGIN}/v3/${normalizePath(v3Path)}`)
-    if (refresh) {
-      url.searchParams.set('refresh', '1')
-    }
+    applyQueryParams(url, options, false)
     return {
       url: url.toString(),
       viaServiceBinding: true,
@@ -52,16 +75,16 @@ export function resolveSixtySTarget(v3Path: string, refresh?: boolean): SixtySRe
   }
 
   return {
-    url: buildExternalUrl(DEFAULT_FALLBACK_BASE_URL, v3Path, refresh),
+    url: buildExternalUrl(DEFAULT_FALLBACK_BASE_URL, v3Path, options),
     viaServiceBinding: false,
   }
 }
 
 export async function fetchSixtyS(
   v3Path: string,
-  options: { timeoutMs?: number; refresh?: boolean } = {}
+  options: SixtySRequestOptions = {}
 ): Promise<{ response: Response; target: SixtySRequestTarget }> {
-  const target = resolveSixtySTarget(v3Path, options.refresh)
+  const target = resolveSixtySTarget(v3Path, options)
   const signal = options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined
 
   if (target.viaServiceBinding) {

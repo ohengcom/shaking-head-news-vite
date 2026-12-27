@@ -12,8 +12,7 @@ This repository targets the Cloudflare-supported Vite native stack:
 
 Running `npm run build` produces:
 
-- Main Worker bundle and generated Wrangler metadata under `dist/shaking_head_news_vite/`
-- Auxiliary `sixty-s-api` Worker bundle under `dist/sixty_s_api/`
+- Worker bundle and generated Wrangler metadata under `dist/shaking_head_news_vite/`
 - Browser assets under `dist/client/`
 
 ## Required Wrangler Behavior
@@ -41,7 +40,7 @@ Build variables or plain env:
 
 - `BETTER_AUTH_URL`
 - `NEWS_API_BASE_URL`
-- `HOT_LIST_API_BASE_URL` (optional; leave unset to use the private `SIXTY_S_API` Service Binding)
+- `HOT_LIST_API_BASE_URL` (optional; leave unset to use the `SIXTY_S_API` Service Binding to the standalone `60s` Worker)
 - `VITE_ADSENSE_CLIENT_ID`
 - `VITE_ADSENSE_SLOT_SIDEBAR`
 - `VITE_ADSENSE_SLOT_HEADER`
@@ -108,16 +107,16 @@ final origin so Better Auth issues cookies for the right host.
 
 This app is architected specifically to stay inside the Cloudflare Workers Free plan ceilings:
 
-| Resource                          | Free plan limit     | How this app stays inside it                                                                                                                                                        |
-| --------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Worker requests                   | 100,000 / day       | Static assets are served free and unlimited; `run_worker_first` only invokes the Worker for `/`, `/api/*`, and `/ads.txt`; guests send zero rotation telemetry                      |
-| CPU time                          | 10 ms / request     | Home feed snapshot is edge-cached; JSON payloads are capped at 64 KB and OPML imports at 512 KB                                                                                     |
-| External subrequests              | 50 / request        | Hot lists and AI/IT news call the private `sixty-s-api` Worker over a Service Binding with 10-minute edge caching; custom RSS is Pro-only and capped at 10 cached feeds per request |
-| Simultaneous outbound connections | 6 / request         | Parallel upstream fetches queue automatically                                                                                                                                       |
-| Durable Object requests           | 100,000 / day       | All per-user documents (`settings`, `rss-sources`, daily `stats`) colocate in one `user:<id>` DO; 30-day stats summaries execute as a single `readMany` RPC                         |
-| DO SQLite rows read / written     | 5M / 100,000 / day  | Local SQLite handles settings, stats, and rate limits; expired rows are pruned opportunistically and ephemeral auth tokens are bounded to 16 shared shards                          |
-| DO SQLite stored data             | 5 GB total          | Daily stats carry a 90-day retention TTL                                                                                                                                            |
-| KV reads / writes                 | 100,000 / 1,000/day | Legacy KV keys are lazily imported at most once per key (`kv_imports` tracking), and steady-state DO writes do not mirror back to KV, keeping daily KV writes near 0                |
+| Resource                          | Free plan limit     | How this app stays inside it                                                                                                                                                   |
+| --------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Worker requests                   | 100,000 / day       | Static assets are served free and unlimited; `run_worker_first` only invokes the Worker for `/`, `/api/*`, and `/ads.txt`; guests send zero rotation telemetry                 |
+| CPU time                          | 10 ms / request     | Home feed snapshot is edge-cached; JSON payloads are capped at 64 KB and OPML imports at 512 KB                                                                                |
+| External subrequests              | 50 / request        | Hot lists and AI/IT news call the standalone `60s` Worker over a Service Binding with 10-minute edge caching; custom RSS is Pro-only and capped at 10 cached feeds per request |
+| Simultaneous outbound connections | 6 / request         | Parallel upstream fetches queue automatically                                                                                                                                  |
+| Durable Object requests           | 100,000 / day       | All per-user documents (`settings`, `rss-sources`, daily `stats`) colocate in one `user:<id>` DO; 30-day stats summaries execute as a single `readMany` RPC                    |
+| DO SQLite rows read / written     | 5M / 100,000 / day  | Local SQLite handles settings, stats, and rate limits; expired rows are pruned opportunistically and ephemeral auth tokens are bounded to 16 shared shards                     |
+| DO SQLite stored data             | 5 GB total          | Daily stats carry a 90-day retention TTL                                                                                                                                       |
+| KV reads / writes                 | 100,000 / 1,000/day | Legacy KV keys are lazily imported at most once per key (`kv_imports` tracking), and steady-state DO writes do not mirror back to KV, keeping daily KV writes near 0           |
 
 KV quotas reset daily at 00:00 UTC. If a quota is exceeded, operations of that type fail
 until the reset — watch Worker logs (observability is enabled) for KV error spikes.
@@ -139,7 +138,7 @@ printf '<microsoft-secret>' | npx wrangler secret put AUTH_MICROSOFT_ENTRA_ID_SE
 
 ## Deploy
 
-`npm run deploy` deploys the private `sixty-s-api` auxiliary Worker first (`workers/sixty-s-api/wrangler.jsonc`) so the `SIXTY_S_API` Service Binding resolves when deploying `shaking-head-news-vite`:
+Deploy the standalone full `vikiboss/60s` Worker (`60s`) once (via `.github/workflows/deploy-60s-worker.yml` or directly from a fork of `vikiboss/60s` with `pnpm run cf:deploy`) so the `SIXTY_S_API` Service Binding resolves, then deploy `shaking-head-news-vite`:
 
 ```bash
 npx wrangler whoami

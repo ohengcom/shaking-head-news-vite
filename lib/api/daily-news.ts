@@ -201,21 +201,28 @@ export async function fetchDailyNews(): Promise<DailyNewsItem | null> {
   }
 }
 
+const MAX_AI_NEWS_ITEMS = 25
+
 export async function fetchAiNews(
   options: { refresh?: boolean } = {}
 ): Promise<AiNewsItem[] | null> {
-  const { url } = resolveSixtySTarget('ai-news', options.refresh)
+  const requestOptions = {
+    refresh: options.refresh,
+    query: { all: 'true' },
+  }
+  const { url } = resolveSixtySTarget('ai-news', requestOptions)
 
   try {
     const { response: res } = await fetchSixtyS('ai-news', {
       timeoutMs: UPSTREAM_FETCH_TIMEOUT_MS,
-      refresh: options.refresh,
+      ...requestOptions,
     })
     if (!res.ok) {
       throw new DailyNewsUpstreamError('Failed to fetch AI news', res.status)
     }
 
-    return parseAiNewsPayload(await res.json())
+    const items = parseAiNewsPayload(await res.json())
+    return items ? items.slice(0, MAX_AI_NEWS_ITEMS) : null
   } catch (error) {
     logOptionalUpstreamFailure(error, {
       action: 'fetchAiNews',

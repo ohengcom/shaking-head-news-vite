@@ -125,7 +125,7 @@ For OAuth providers, add the relevant IDs to `.env.local` and store private valu
 - `src/app/App.tsx`: SPA shell and React Router Data Router route config
 - `src/styles/globals.css`: shared styles
 - `worker/index.ts`: Cloudflare Worker routes, home HTML feed snapshot injection, and API cache handling
-- `workers/sixty-s-api/`: private self-hosted 60s / hot-list aggregator Worker bound via Cloudflare Service Binding (`SIXTY_S_API`)
+- `.github/workflows/deploy-60s-worker.yml`: builds and deploys the standalone full `vikiboss/60s` (`60s`) Worker bound via Cloudflare Service Binding (`SIXTY_S_API`)
 - `components/`: shared UI and feature components
 - `lib/actions/`: Worker-side business logic
 - `lib/api/*-client.ts`: browser fetch wrappers for Worker APIs

@@ -221,6 +221,7 @@ export async function getHotList(
     const { response: res } = await fetchSixtyS(apiPath, {
       timeoutMs: HOT_LIST_FETCH_TIMEOUT_MS,
       refresh: options.refresh,
+      ...(sourceId === 'today-in-history' ? {} : { query: { limit: '30' } }),
     })
 
     if (!res.ok) {

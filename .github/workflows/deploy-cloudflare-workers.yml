@@ -110,10 +110,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Deploy the self-hosted private 60s / hot-list aggregator Worker first so
-          # the main Worker's `SIXTY_S_API` Service Binding resolves on deploy.
-          npx wrangler deploy -c workers/sixty-s-api/wrangler.jsonc
-
           # Apply pending Durable Object SQLite migrations and deploy built Worker + static assets.
           npx wrangler deploy
 

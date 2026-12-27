@@ -7,7 +7,6 @@
     "hooks/**/*.ts",
     "lib/**/*.{ts,tsx}",
     "worker/**/*.ts",
-    "workers/**/*.ts",
     "tests/**/*.{ts,tsx}",
     "types/**/*.ts"
   ]
