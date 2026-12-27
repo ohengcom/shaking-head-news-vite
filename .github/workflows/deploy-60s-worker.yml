@@ -1,0 +1,72 @@
+name: Deploy 60s API Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: 'GitHub repository to deploy (default: ohengcom/60s fork)'
+        required: false
+        default: 'ohengcom/60s'
+        type: string
+      ref:
+        description: 'Branch or tag to deploy'
+        required: false
+        default: 'main'
+        type: string
+  schedule:
+    # Weekly refresh every Monday at 04:00 UTC to pick up synced fork updates.
+    - cron: '0 4 * * 1'
+
+concurrency:
+  group: deploy-60s-worker
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build & Deploy Full vikiboss/60s Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+    steps:
+      - name: Validate Cloudflare secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "Missing secret: CLOUDFLARE_API_TOKEN"
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Missing secret: CLOUDFLARE_ACCOUNT_ID"
+            exit 1
+          fi
+
+      - name: Checkout 60s repository
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ inputs.repository || 'ohengcom/60s' }}
+          ref: ${{ inputs.ref || 'main' }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build full 60s Worker
+        run: pnpm run cf:build
+
+      - name: Deploy full 60s Worker to Cloudflare
+        run: pnpm exec cf deploy --prebuilt --force
