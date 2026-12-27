@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shaking-head-news-vite",
-  "compatibility_date": "2026-08-15",
+  "compatibility_date": "2026-12-17",
   "compatibility_flags": ["nodejs_compat", "nodejs_compat_populate_process_env"],
   "main": "./worker/index.ts",
   "workers_dev": true,

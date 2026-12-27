@@ -36,14 +36,23 @@ function getSecondaryKV(): KVNamespaceLike | null {
   return getCurrentEnv()?.APP_SETTINGS_KV ?? null
 }
 
-function createSecondaryStorage(kv: KVNamespaceLike) {
-  const prefix = 'better-auth:'
+function createKVSecondaryStorage(prefix: string) {
+  const requireKV = (): KVNamespaceLike => {
+    const kv = getSecondaryKV()
+    if (!kv) {
+      throw new Error('APP_SETTINGS_KV is not available')
+    }
+    return kv
+  }
 
   return {
     get: async (key: string) => {
+      const kv = getSecondaryKV()
+      if (!kv) return null
       return kv.get(`${prefix}${key}`, 'text')
     },
     set: async (key: string, value: string, ttl?: number) => {
+      const kv = requireKV()
       if (typeof ttl === 'number' && ttl > 0) {
         await kv.put(`${prefix}${key}`, value, { expirationTtl: ttl })
         return
@@ -52,25 +61,24 @@ function createSecondaryStorage(kv: KVNamespaceLike) {
       await kv.put(`${prefix}${key}`, value)
     },
     delete: async (key: string) => {
+      const kv = requireKV()
       await kv.delete(`${prefix}${key}`)
     },
-    // KV has no atomic read-and-delete; best-effort two-step equivalent.
     getAndDelete: async (key: string) => {
+      const kv = getSecondaryKV()
+      if (!kv) return null
       const value = await kv.get(`${prefix}${key}`, 'text')
       if (value !== null) {
         await kv.delete(`${prefix}${key}`)
       }
       return value
     },
-    // KV fallback only: each call increments by 1 and sets the window TTL.
-    // KV cannot atomically preserve an existing TTL, so the fallback may
-    // refresh the window. Production uses the Durable Object implementation,
-    // which increments atomically and preserves the original expiry.
     increment: async (key: string, ttl: number = 60) => {
       if (!Number.isInteger(ttl) || ttl <= 0) {
         throw new TypeError('Secondary storage increment TTL must be a positive integer')
       }
 
+      const kv = requireKV()
       const storageKey = `${prefix}${key}`
       const raw = await kv.get(storageKey, 'text')
       const current = raw !== null ? Number.parseInt(raw, 10) : 0
@@ -78,6 +86,27 @@ function createSecondaryStorage(kv: KVNamespaceLike) {
       await kv.put(storageKey, String(next), { expirationTtl: ttl })
       return next
     },
+  }
+}
+
+/**
+ * Dynamic request-context secondary storage: resolves `USER_COORDINATION` or
+ * `APP_SETTINGS_KV` from the active `AsyncLocalStorage` request context on each
+ * operation so no Worker `env` binding reference is ever retained across requests.
+ */
+function createDynamicSecondaryStorage(prefix: string) {
+  const coordinated = createCoordinatedAuthStorage(prefix)
+  const kvFallback = createKVSecondaryStorage(prefix)
+
+  return {
+    get: (key: string) => (hasCoordination() ? coordinated.get(key) : kvFallback.get(key)),
+    set: (key: string, value: string, ttl?: number) =>
+      hasCoordination() ? coordinated.set(key, value, ttl) : kvFallback.set(key, value, ttl),
+    delete: (key: string) => (hasCoordination() ? coordinated.delete(key) : kvFallback.delete(key)),
+    getAndDelete: (key: string) =>
+      hasCoordination() ? coordinated.getAndDelete(key) : kvFallback.getAndDelete(key),
+    increment: (key: string, ttl: number = 60) =>
+      hasCoordination() ? coordinated.increment(key, ttl) : kvFallback.increment(key, ttl),
   }
 }
 
@@ -128,15 +157,12 @@ function getSocialProviders(baseURL: string) {
   }
 }
 
-function createAuthServer(baseURL: string) {
-  const kv = getSecondaryKV()
+function createAuthServer(baseURL: string, secret: string) {
+  const hasAnyStorage = hasCoordination() || getSecondaryKV() !== null
+
   return betterAuth({
     baseURL,
-    secret: getRuntimeEnvValue('BETTER_AUTH_SECRET')!,
-    // Cache a short-lived session snapshot in a cookie. This cuts one KV read
-    // per authenticated request and, more importantly, hides KV's eventual
-    // consistency (up to ~60s propagation) so a fresh login does not appear
-    // logged-out when the next request lands on another colo.
+    secret,
     session: {
       cookieCache: {
         enabled: true,
@@ -144,43 +170,25 @@ function createAuthServer(baseURL: string) {
       },
     },
     socialProviders: getSocialProviders(baseURL),
-    ...(hasCoordination()
-      ? { secondaryStorage: createCoordinatedAuthStorage('better-auth:') }
-      : kv
-        ? { secondaryStorage: createSecondaryStorage(kv) }
-        : {}),
+    ...(hasAnyStorage ? { secondaryStorage: createDynamicSecondaryStorage('better-auth:') } : {}),
   })
 }
 
 type AuthServer = ReturnType<typeof createAuthServer>
-let authServerInstance: AuthServer | null = null
-let authServerInitialized = false
-let authServerBaseURL: string | null = null
 
 export function getAuthServer(request?: Request): AuthServer | null {
   const resolvedBaseURL = resolveBaseURL(request)
+  const secret = getRuntimeEnvValue('BETTER_AUTH_SECRET')
 
-  if (authServerInitialized && authServerBaseURL === resolvedBaseURL) {
-    return authServerInstance
-  }
-
-  authServerInitialized = true
-
-  if (!resolvedBaseURL || !getRuntimeEnvValue('BETTER_AUTH_SECRET')) {
+  if (!resolvedBaseURL || !secret) {
     console.warn('[Auth] BETTER_AUTH_URL/BETTER_AUTH_SECRET is missing or unresolved')
-    authServerInstance = null
-    authServerBaseURL = resolvedBaseURL
     return null
   }
 
   try {
-    authServerInstance = createAuthServer(resolvedBaseURL)
-    authServerBaseURL = resolvedBaseURL
-    return authServerInstance
+    return createAuthServer(resolvedBaseURL, secret)
   } catch (error) {
     console.error('[Auth] Failed to initialize Better Auth', error)
-    authServerInstance = null
-    authServerBaseURL = resolvedBaseURL
     return null
   }
 }
@@ -191,6 +199,7 @@ export interface AppSession {
     providerUserId?: string
     name?: string | null
     email?: string | null
+    emailVerified?: boolean
     image?: string | null
   }
   expires?: string
@@ -218,7 +227,10 @@ export async function auth(request?: Request): Promise<AppSession | null> {
   }
 
   const providerUserId = session.user.id
-  const normalizedEmail = session.user.email?.trim().toLowerCase()
+  // Only link accounts across OAuth providers by email when the provider has
+  // verified ownership of that email address (important for multi-tenant Entra ID).
+  const isEmailVerified = session.user.emailVerified !== false
+  const normalizedEmail = isEmailVerified ? session.user.email?.trim().toLowerCase() : undefined
   const stableUserId = normalizedEmail || providerUserId
 
   if (!stableUserId) {
@@ -231,6 +243,7 @@ export async function auth(request?: Request): Promise<AppSession | null> {
       providerUserId,
       name: session.user.name,
       email: session.user.email,
+      emailVerified: Boolean(session.user.emailVerified),
       image: session.user.image,
     },
     expires: session.session?.expiresAt

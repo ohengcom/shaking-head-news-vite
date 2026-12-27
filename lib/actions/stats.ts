@@ -1,7 +1,6 @@
 import { auth } from '@/lib/auth'
 import { readUserDocs, updateUserDoc } from '@/lib/server/user-doc'
-import { hasCoordination } from '@/lib/server/user-coordination'
-import { getMultipleStorageItems, StorageKeys } from '@/lib/storage'
+import { StorageKeys } from '@/lib/storage'
 import { UserStatsSchema, RotationRecord, UserStats } from '@/types/stats'
 import { AuthError, RateLimitError, logError, validateOrThrow } from '@/lib/utils/error-handler'
 import { memoryRateLimit, RateLimitTiers } from '@/lib/rate-limit'
@@ -180,11 +179,9 @@ export async function getStats(startDate: string, endDate: string) {
       dateKeys.push(StorageKeys.userStats(session.user.id, dateStr))
     }
 
-    // With the coordination binding each document lives in its own object, so
-    // reads happen per key; without it, one batched KV read is cheaper.
-    const rawResults = hasCoordination()
-      ? await readUserDocs(dateKeys)
-      : await getMultipleStorageItems(dateKeys)
+    // Batched read: single DO RPC + SQLite query when coordination is active,
+    // or batched KV read otherwise.
+    const rawResults = await readUserDocs(dateKeys)
 
     rawResults.forEach((raw, index) => {
       if (raw) {

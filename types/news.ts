@@ -1,5 +1,15 @@
 import { z } from 'zod'
 
+function isHttpUrl(value: string | undefined): boolean {
+  if (!value) return true
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 // 实际 API 返回的格式
 export const RawNewsResponseSchema = z.object({
   date: z.string(),
@@ -16,22 +26,14 @@ export const NewsItemSchema = z.object({
   url: z
     .string()
     .optional()
-    .refine(
-      (value) => {
-        if (!value) return true
-        try {
-          const url = new URL(value)
-          return url.protocol === 'http:' || url.protocol === 'https:'
-        } catch {
-          return false
-        }
-      },
-      { message: 'News URL must be an absolute http(s) URL' }
-    ),
+    .refine(isHttpUrl, { message: 'News URL must be an absolute http(s) URL' }),
   source: z.string(),
   publishedAt: z.string(),
   category: z.string().optional(),
-  imageUrl: z.string().optional(),
+  imageUrl: z
+    .string()
+    .optional()
+    .refine(isHttpUrl, { message: 'News image URL must be an absolute http(s) URL' }),
 })
 
 export type NewsItem = z.infer<typeof NewsItemSchema>

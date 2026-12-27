@@ -160,24 +160,27 @@ export function FeaturesComparison({ currentTier }: FeaturesComparisonProps) {
 
         <div className="overflow-x-auto">
           <table className="w-full">
+            <caption className="sr-only">{t('title')}</caption>
             <thead>
               <tr className="bg-muted/20 border-b">
-                <th className="min-w-[200px] p-4 text-left font-semibold">{t('tableFeature')}</th>
-                <th className="min-w-[120px] p-4 text-center">
+                <th scope="col" className="min-w-[200px] p-4 text-left font-semibold">
+                  {t('tableFeature')}
+                </th>
+                <th scope="col" className="min-w-[120px] p-4 text-center">
                   <div className="flex flex-col items-center gap-1">
-                    <User className="text-muted-foreground h-5 w-5" />
+                    <User className="text-muted-foreground h-5 w-5" aria-hidden="true" />
                     <span className="font-semibold">{t('guestTitle')}</span>
                   </div>
                 </th>
-                <th className="bg-primary/5 min-w-[120px] p-4 text-center">
+                <th scope="col" className="bg-primary/5 min-w-[120px] p-4 text-center">
                   <div className="flex flex-col items-center gap-1">
-                    <Crown className="text-primary h-5 w-5" />
+                    <Crown className="text-primary h-5 w-5" aria-hidden="true" />
                     <span className="text-primary font-semibold">{t('memberTitle')}</span>
                   </div>
                 </th>
-                <th className="min-w-[120px] p-4 text-center">
+                <th scope="col" className="min-w-[120px] p-4 text-center">
                   <div className="flex flex-col items-center gap-1">
-                    <Sparkles className="h-5 w-5 text-amber-500" />
+                    <Sparkles className="h-5 w-5 text-amber-500" aria-hidden="true" />
                     <span className="bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text font-semibold text-transparent">
                       {t('proTitle')}
                     </span>
@@ -194,7 +197,9 @@ export function FeaturesComparison({ currentTier }: FeaturesComparisonProps) {
                     index % 2 === 0 ? 'bg-background' : 'bg-muted/10'
                   )}
                 >
-                  <td className="p-4 font-medium">{t(`featureList.${feature.key}`)}</td>
+                  <th scope="row" className="p-4 text-left font-medium">
+                    {t(`featureList.${feature.key}`)}
+                  </th>
                   <td className="p-4 text-center">
                     <FeatureValueDisplay
                       value={feature.guest}

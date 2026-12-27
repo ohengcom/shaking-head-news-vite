@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type ChangeEvent, type ElementRef } from 'react'
+﻿import { useRef, useState, type ChangeEvent } from 'react'
 import { Upload } from 'lucide-react'
 import { useTranslations } from '@/lib/i18n'
 import { useRouter } from '@/lib/router'
@@ -6,9 +6,15 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
 import { importOPMLViaApi } from '@/lib/api/rss-client'
 
-export function ImportOPMLButton() {
+const MAX_OPML_FILE_BYTES = 512 * 1024
+
+interface ImportOPMLButtonProps {
+  onImported?: () => void
+}
+
+export function ImportOPMLButton({ onImported }: ImportOPMLButtonProps) {
   const [loading, setLoading] = useState(false)
-  const fileInputRef = useRef<ElementRef<'input'>>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
   const t = useTranslations('rss')
   const router = useRouter()
@@ -17,13 +23,14 @@ export function ImportOPMLButton() {
     fileInputRef.current?.click()
   }
 
-  const handleFileChange = async (event: ChangeEvent<ElementRef<'input'>>) => {
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) {
       return
     }
 
-    if (!file.name.endsWith('.opml') && !file.name.endsWith('.xml')) {
+    const lowerName = file.name.toLowerCase()
+    if (!lowerName.endsWith('.opml') && !lowerName.endsWith('.xml')) {
       toast({
         title: t('error'),
         description: t('selectOpmlFile'),
@@ -32,7 +39,7 @@ export function ImportOPMLButton() {
       return
     }
 
-    if (file.size > 1024 * 1024) {
+    if (file.size > MAX_OPML_FILE_BYTES) {
       toast({
         title: t('error'),
         description: t('fileTooLarge'),
@@ -58,7 +65,11 @@ export function ImportOPMLButton() {
             : t('importSuccess', { imported: result.imported }),
       })
 
-      router.refresh()
+      if (onImported) {
+        onImported()
+      } else {
+        router.refresh()
+      }
     } catch (error) {
       console.error('Failed to import OPML:', error)
       toast({
@@ -84,7 +95,7 @@ export function ImportOPMLButton() {
         className="hidden"
       />
       <Button variant="outline" onClick={handleClick} disabled={loading}>
-        <Upload className="mr-2 h-4 w-4" />
+        <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
         {loading ? t('importing') : t('importOPML')}
       </Button>
     </>

@@ -2,44 +2,35 @@
  * Authoritative accessor for per-user documents (settings, RSS sources, daily
  * stats).
  *
- * These documents used to be written with an unversioned KV
- * read-modify-write, so two concurrent writers (multiple tabs, a settings save
- * racing a stats upload) could silently drop each other's changes. KV also has
- * no atomic increment, which made the rate limiter miscount.
- *
  * When the `USER_COORDINATION` Durable Object binding is available, every read
- * and write for these keys goes through the per-key object, which serialises
- * writes and checks an expected version. When it is not available (unit tests,
- * preview environments without the binding) the KV helpers are used as a
- * best-effort fallback so the app still works.
+ * and write for a user's documents routes to that user's SQLite-backed Durable
+ * Object (`user:<encodedUserId>`), which serializes writes with optimistic
+ * version checks, batches multi-day reads into a single RPC call, and lazily
+ * imports legacy KV data at most once per key.
  *
- * The Durable Object lazily imports existing KV data on the first read, and
- * every successful DO write is mirrored back to KV so a future read that falls
- * back to KV still sees current data.
+ * Steady-state writes do NOT mirror back into KV, preserving the 1,000 writes/day
+ * Cloudflare KV Free plan ceiling while leveraging the 100,000 row writes/day and
+ * 5,000,000 row reads/day SQLite Durable Objects Free plan quotas.
+ *
+ * When `USER_COORDINATION` is unavailable (e.g. mocked unit tests or KV-only
+ * environments), the KV helpers are used as a fallback.
  */
-import { getStorageItem, getStorageItemStrict, setStorageItem } from '@/lib/storage'
-import { getCurrentCtx } from '@/lib/server/request-context'
-import { coordinatedRead, coordinatedUpdate, hasCoordination } from '@/lib/server/user-coordination'
+import {
+  getMultipleStorageItems,
+  getStorageItem,
+  getStorageItemStrict,
+  setStorageItem,
+} from '@/lib/storage'
+import {
+  coordinatedRead,
+  coordinatedReadMany,
+  coordinatedUpdate,
+  hasCoordination,
+} from '@/lib/server/user-coordination'
 import { APIError } from '@/lib/utils/error-handler'
 
 export interface UpdateOptions {
   expirationSeconds?: number
-}
-
-function mirrorToKV<T>(key: string, value: T, expirationSeconds?: number): void {
-  const write = (
-    expirationSeconds ? setStorageItem(key, value, expirationSeconds) : setStorageItem(key, value)
-  ).catch((error) => {
-    console.error(`[user-doc] Failed to mirror ${key} into KV`, error)
-  })
-
-  const ctx = getCurrentCtx()
-  if (ctx) {
-    ctx.waitUntil(write)
-    return
-  }
-
-  void write
 }
 
 /**
@@ -51,10 +42,7 @@ export async function readUserDoc<T>(
 ): Promise<T | null> {
   if (hasCoordination()) {
     const result = await coordinatedRead(key)
-    const value = result ? (result.value as T | null) : null
-    if (value !== null) {
-      return value
-    }
+    return result ? (result.value as T | null) : null
   }
 
   return options.strict ? getStorageItemStrict<T>(key) : getStorageItem<T>(key)
@@ -77,19 +65,10 @@ export async function updateUserDoc<T>(
 
   if (result.supported) {
     if (!result.updated) {
-      // Either the updater returned null (no change) or every retry lost the
-      // version race. Distinguish by re-reading instead of reporting a bogus
-      // success to the caller.
-      const current = await coordinatedRead(key)
-      const value = current ? (current.value as T | null) : null
-      if (value !== null && result.conflicted) {
+      if (result.conflicted) {
         throw new APIError('The document was modified concurrently, please retry', 409, 'CONFLICT')
       }
-      return { updated: false, value }
-    }
-
-    if (result.value !== null) {
-      mirrorToKV(key, result.value, options.expirationSeconds)
+      return { updated: false, value: result.value }
     }
 
     return { updated: true, value: result.value }
@@ -109,17 +88,28 @@ export async function updateUserDoc<T>(
 }
 
 /**
- * Read many user documents at once (used by date-range stats reads).
+ * Read many user documents at once (used by 30-day date-range stats reads).
+ *
+ * With per-user Durable Object sharding, all keys for a user execute as a single
+ * batched RPC call (`readMany`) and a single SQLite `WHERE key IN (...)` query.
  */
 export async function readUserDocs(keys: string[]): Promise<(unknown | null)[]> {
-  return Promise.all(
-    keys.map(async (key) => {
-      try {
-        return await readUserDoc<unknown>(key)
-      } catch (error) {
-        console.error(`[user-doc] Failed to read ${key}`, error)
-        return null
+  if (keys.length === 0) {
+    return []
+  }
+
+  if (hasCoordination()) {
+    try {
+      const map = await coordinatedReadMany(keys)
+      if (!map) {
+        return keys.map(() => null)
       }
-    })
-  )
+      return keys.map((key) => (key in map ? (map[key] ?? null) : null))
+    } catch (error) {
+      console.error('[user-doc] Failed batched coordinated read', error)
+      return keys.map(() => null)
+    }
+  }
+
+  return getMultipleStorageItems(keys)
 }

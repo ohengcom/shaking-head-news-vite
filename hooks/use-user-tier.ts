@@ -1,6 +1,6 @@
 /**
  * useUserTier Hook
- * ????????? Hook
+ * Resolves the active user tier (guest / member / pro) and feature flags.
  */
 
 import { useSession } from '@/lib/auth-client'
@@ -15,46 +15,47 @@ import { toggleProViaApi } from '@/lib/api/settings-client'
 import { getCachedSettings, invalidateSettingsCache } from '@/lib/api/settings-cache'
 
 export interface UseUserTierReturn {
-  /** ???? */
+  /** Current user tier */
   tier: UserTier
-  /** ???? */
+  /** Feature flags for the current tier */
   features: FeatureConfig
-  /** ?????? */
+  /** True while session or authenticated entitlement state is still resolving */
   isLoading: boolean
-  /** ????? */
+  /** True when the user has an active session */
   isAuthenticated: boolean
-  /** ????? */
+  /** True when tier === 'guest' */
   isGuest: boolean
-  /** ????? */
+  /** True when tier === 'member' */
   isMember: boolean
-  /** ??? Pro ?? */
+  /** True when tier === 'pro' */
   isPro: boolean
-  /** ???? */
+  /** Signed-in user profile */
   user: {
     id?: string
     name?: string | null
     email?: string | null
     image?: string | null
   } | null
-  /** ?????????? */
+  /** Check whether a specific feature is enabled for the active tier */
   hasFeature: (feature: keyof FeatureConfig) => boolean
-  /** ?? Pro ????????? */
+  /** Toggle self-hosted Pro preview status */
   togglePro: () => Promise<{ success: boolean; error?: string; isPro?: boolean }>
-  /** ?????? Pro ?? */
+  /** True while a Pro status mutation is in flight */
   isTogglingPro: boolean
 }
 
 interface UseUserTierProps {
-  /** ?? Pro ?????????? */
+  /** Optional preloaded Pro status (skips initial settings lookup) */
   initialIsPro?: boolean
 }
 
-/**
- * ???????????
- */
 export function useUserTier(props?: UseUserTierProps): UseUserTierReturn {
   const { data: session, status } = useSession()
+  const hasExplicitInitialPro = typeof props?.initialIsPro === 'boolean'
   const [isProEnabled, setIsProEnabled] = useState(props?.initialIsPro ?? false)
+  const [resolvedForUserId, setResolvedForUserId] = useState<string | null>(() =>
+    hasExplicitInitialPro && session?.user?.id ? session.user.id : null
+  )
   const [isTogglingPro, setIsTogglingPro] = useState(false)
 
   useEffect(() => {
@@ -62,24 +63,26 @@ export function useUserTier(props?: UseUserTierProps): UseUserTierReturn {
 
     if (typeof props?.initialIsPro === 'boolean') {
       setIsProEnabled(props.initialIsPro)
+      setResolvedForUserId(session?.user?.id ?? null)
       return () => {
         isCancelled = true
       }
     }
 
-    if (!session?.user?.id) {
+    const userId = session?.user?.id
+    if (!userId) {
       setIsProEnabled(false)
+      setResolvedForUserId(null)
       return () => {
         isCancelled = true
       }
     }
 
     void (async () => {
-      // Shared cache: Header, Stats page and the ads loader used to fire one
-      // identical request each.
       const result = await getCachedSettings()
       if (!isCancelled) {
         setIsProEnabled(Boolean(result?.success && result.settings?.isPro))
+        setResolvedForUserId(userId)
       }
     })()
 
@@ -99,6 +102,9 @@ export function useUserTier(props?: UseUserTierProps): UseUserTierReturn {
       invalidateSettingsCache()
       if (result.success && result.isPro !== undefined) {
         setIsProEnabled(result.isPro)
+        if (session?.user?.id) {
+          setResolvedForUserId(session.user.id)
+        }
       }
       return result
     } catch (error) {
@@ -116,8 +122,14 @@ export function useUserTier(props?: UseUserTierProps): UseUserTierReturn {
     tier = isProEnabled ? 'pro' : 'member'
   }
 
+  const isEntitlementPending =
+    !hasExplicitInitialPro &&
+    status === 'authenticated' &&
+    Boolean(session?.user?.id) &&
+    resolvedForUserId !== session?.user?.id
+
   const features = getFeaturesForTier(tier)
-  const isLoading = status === 'loading'
+  const isLoading = status === 'loading' || isEntitlementPending
   const isAuthenticated = !!session
   const isGuest = tier === 'guest'
   const isMember = tier === 'member'

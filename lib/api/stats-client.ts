@@ -17,6 +17,8 @@ interface HealthReminderResponse {
   lastRotationTime: number | null
 }
 
+export type RotationUploadOutcome = 'delivered' | 'drop' | 'retry'
+
 async function parseJsonResponse<T>(response: Response): Promise<T> {
   return (await response.json()) as T
 }
@@ -48,14 +50,14 @@ export async function getSummaryStatsViaApi(): Promise<SummaryStatsResponse> {
 /**
  * Upload a rotation batch.
  *
- * Returns true only when the server confirmed the write, so the caller can keep
- * the batch and retry instead of dropping statistics on a transient failure.
+ * Distinguishes confirmed delivery (`delivered`), non-retryable client/auth
+ * rejections such as 400/401 (`drop`), and transient server/network failures (`retry`).
  */
 export async function recordRotationViaApi(
   angle: number,
   duration: number,
   count = 1
-): Promise<boolean> {
+): Promise<RotationUploadOutcome> {
   try {
     const response = await fetch('/api/stats/rotation', {
       method: 'POST',
@@ -66,9 +68,18 @@ export async function recordRotationViaApi(
       body: JSON.stringify({ angle, duration, count, date: getLocalStatsDate() }),
     })
 
-    return response.ok
+    if (response.ok) {
+      return 'delivered'
+    }
+
+    // 400/401/403 cannot succeed on retry; drop to avoid poisoning the queue.
+    if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+      return 'drop'
+    }
+
+    return 'retry'
   } catch {
-    return false
+    return 'retry'
   }
 }
 

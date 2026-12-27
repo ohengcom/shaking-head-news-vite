@@ -3,7 +3,8 @@
  */
 
 import { auth } from '@/lib/auth'
-import { getStorageItem, StorageKeys } from '@/lib/storage'
+import { readUserDoc } from '@/lib/server/user-doc'
+import { StorageKeys } from '@/lib/storage'
 
 export interface CurrentUser {
   id: string
@@ -28,7 +29,6 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       name: session.user.name,
       email: session.user.email,
       image: session.user.image,
-      // 订阅状态（未来从数据库获取）
       subscription: 'free',
     }
   } catch (error) {
@@ -39,14 +39,13 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
 /**
  * 检查用户是否有 Pro 订阅
- * 从用户设置中读取 isPro 状态
+ * 从权威用户文档存储（DO / KV 回退）中读取 isPro 状态，避免跨节点最终一致性分裂。
  */
 export async function hasProSubscription(): Promise<boolean> {
   const user = await getCurrentUser()
   if (!user) return false
 
-  // 从用户设置中读取 isPro 状态
-  const settings = await getStorageItem<{ isPro?: boolean }>(StorageKeys.userSettings(user.id))
+  const settings = await readUserDoc<{ isPro?: boolean }>(StorageKeys.userSettings(user.id))
 
   return settings?.isPro === true
 }

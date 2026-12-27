@@ -66,6 +66,11 @@ function getYAxisTicks(maxValue: number, segments: number = 4) {
 }
 
 function formatDateLabel(dateStr: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr)
+  if (match) {
+    return `${Number(match[2])}/${Number(match[3])}`
+  }
+
   const date = new Date(dateStr)
   return `${date.getMonth() + 1}/${date.getDate()}`
 }

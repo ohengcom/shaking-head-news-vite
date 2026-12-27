@@ -6,7 +6,7 @@
  * using property-based testing with fast-check.
  */
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, it, expect } from 'vitest'
 import { hslToRgb, getContrastRatio, parseHslString, meetsWcagAA } from '@/lib/utils/color'
 

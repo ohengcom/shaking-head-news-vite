@@ -11,6 +11,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react'
+import Link from '@/lib/link'
 import { useSetAppLocale, useTranslations } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,6 +28,7 @@ import { Switch } from '@/components/ui/switch'
 import { UpgradePrompt } from '@/components/tier/UpgradePrompt'
 import { useToast } from '@/hooks/use-toast'
 import { HOT_LIST_SOURCES } from '@/lib/constants/hot-list-sources'
+import { invalidateSettingsCache, primeSettingsCache } from '@/lib/api/settings-cache'
 import { resetSettingsViaApi, updateSettingsViaApi } from '@/lib/api/settings-client'
 import { cn } from '@/lib/utils'
 import { useRotationStore } from '@/lib/stores/rotation-store'
@@ -168,6 +170,15 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
       const result = await updateSettingsViaApi(payload)
 
       if (result?.success) {
+        if (result.settings) {
+          primeSettingsCache({
+            success: true,
+            authenticated: Boolean(result.settings.userId),
+            settings: result.settings,
+          })
+        } else {
+          invalidateSettingsCache()
+        }
         toast({
           title: t('saveSuccess'),
           description: t('saveSuccessDescription'),
@@ -203,6 +214,11 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
 
       if (result?.success && result.settings) {
         setSettings(result.settings)
+        primeSettingsCache({
+          success: true,
+          authenticated: Boolean(result.settings.userId),
+          settings: result.settings,
+        })
         toast({
           title: t('saveSuccess'),
           description: t('saveSuccessDescription'),
@@ -271,6 +287,16 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
         throw new Error(result.error || t('adsUpdateError'))
       }
 
+      if (result.settings) {
+        primeSettingsCache({
+          success: true,
+          authenticated: Boolean(result.settings.userId),
+          settings: result.settings,
+        })
+      } else {
+        invalidateSettingsCache()
+      }
+
       if (typeof window !== 'undefined') {
         window.localStorage.setItem('adsEnabled', String(checked))
         window.dispatchEvent(new CustomEvent('ads-preference-changed', { detail: checked }))
@@ -332,7 +358,12 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
           <CardDescription>{t('themeDescription')}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-6 md:grid-cols-2">
-          <LanguageSelector currentLanguage={settings.language} />
+          <LanguageSelector
+            currentLanguage={settings.language}
+            onLanguageChange={(nextLanguage) =>
+              setSettings((prev) => ({ ...prev, language: nextLanguage }))
+            }
+          />
 
           <div className="space-y-2">
             <Label htmlFor="theme">{t('theme')}</Label>
@@ -695,7 +726,7 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
                 <p className="text-muted-foreground text-sm">{t('rssManagementDescription')}</p>
               </div>
               <Button variant="outline" asChild>
-                <a href="/rss">{t('manageSubscriptions')}</a>
+                <Link href="/rss">{t('manageSubscriptions')}</Link>
               </Button>
             </div>
           </CardContent>

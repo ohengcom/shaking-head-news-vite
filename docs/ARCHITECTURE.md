@@ -4,8 +4,8 @@
 
 - Client: Vite SPA rendered in the browser with React Router 7 Data Router
 - API: Cloudflare Worker powered by Hono
-- Persistence: Cloudflare KV via the `APP_SETTINGS_KV` binding
-- Auth: Better Auth mounted at `/api/auth/*`
+- Persistence: Per-user SQLite Durable Objects (`USER_COORDINATION`) with lazy legacy KV (`APP_SETTINGS_KV`) import and fallback
+- Auth: Better Auth mounted at `/api/auth/*` (using bounded Durable Object shards for secondary storage)
 - Observability: Cloudflare Workers observability enabled in `wrangler.jsonc`
 
 ## Request Flow
@@ -16,7 +16,7 @@
 4. React Router Data Router handles client-side navigation, lazy route modules, protected route wrappers, and route-level error boundaries after hydration.
 5. API calls go to Worker endpoints under `/api/*`.
 6. Worker routes delegate to shared logic in `lib/actions/*`.
-7. Persistent settings, stats, and RSS state are stored in KV.
+7. Persistent settings, stats, and Pro-only custom RSS state are colocated in each user's `UserCoordination` SQLite Durable Object, collapsing 30-day statistics reads into a single batched RPC query and consuming zero daily KV write quota in steady state.
 
 ## Home Feed Cache
 

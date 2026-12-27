@@ -1,15 +1,34 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useRotationStore } from '@/lib/stores/rotation-store'
 import { usePathname } from '@/lib/router'
 import { useTranslations } from '@/lib/i18n'
 
-// Rotation is disabled on these pages (see TiltWrapper); hide the quick bar
-// there as well so the controls never appear without an effect.
 const EXCLUDED_PATH_PATTERN = /(^|\/)(settings|rss)(\/|$)/
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+const INTERACTIVE_SELECTOR =
+  'a[href], button, input, textarea, select, summary, [role="button"], [role="link"], [role="switch"], [role="slider"], [role="tab"], [role="menuitem"], [role="combobox"], [role="checkbox"], [role="option"]'
 
-function isFormTarget(target: EventTarget | null): boolean {
+function subscribeToReducedMotion(callback: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return () => {}
+  }
+
+  const mediaQuery = window.matchMedia(REDUCED_MOTION_QUERY)
+  mediaQuery.addEventListener('change', callback)
+  return () => mediaQuery.removeEventListener('change', callback)
+}
+
+function getReducedMotionSnapshot() {
+  return typeof window !== 'undefined' && window.matchMedia
+    ? window.matchMedia(REDUCED_MOTION_QUERY).matches
+    : false
+}
+
+const getServerReducedMotionSnapshot = () => false
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
     return false
   }
@@ -18,12 +37,11 @@ function isFormTarget(target: EventTarget | null): boolean {
     return true
   }
 
-  const tag = target.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON'
+  return target.closest(INTERACTIVE_SELECTOR) !== null
 }
 
 function isInsideDialog(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && target.closest('[role="dialog"]') !== null
+  return target instanceof HTMLElement && target.closest('[role="dialog"], dialog') !== null
 }
 
 export function RotationQuickBar() {
@@ -32,8 +50,13 @@ export function RotationQuickBar() {
   const setAngle = useRotationStore((state) => state.setAngle)
   const pathname = usePathname()
   const t = useTranslations('rotation')
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeToReducedMotion,
+    getReducedMotionSnapshot,
+    getServerReducedMotionSnapshot
+  )
 
-  const isExcluded = EXCLUDED_PATH_PATTERN.test(pathname || '')
+  const isExcluded = EXCLUDED_PATH_PATTERN.test(pathname || '') || prefersReducedMotion
 
   useEffect(() => {
     if (isExcluded) {
@@ -45,7 +68,7 @@ export function RotationQuickBar() {
         return
       }
 
-      if (isFormTarget(event.target) || isInsideDialog(event.target)) {
+      if (isInteractiveTarget(event.target) || isInsideDialog(event.target)) {
         return
       }
 
@@ -71,20 +94,22 @@ export function RotationQuickBar() {
         size="icon"
         className="h-8 w-8"
         onClick={togglePause}
-        title={isPaused ? t('resume') : t('pause')}
         aria-label={isPaused ? t('resume') : t('pause')}
       >
-        {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+        {isPaused ? (
+          <Play className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Pause className="h-4 w-4" aria-hidden="true" />
+        )}
       </Button>
       <Button
         variant="ghost"
         size="icon"
         className="h-8 w-8"
         onClick={() => setAngle(0)}
-        title={t('resetAngle')}
         aria-label={t('resetAngle')}
       >
-        <RotateCcw className="h-4 w-4" />
+        <RotateCcw className="h-4 w-4" aria-hidden="true" />
       </Button>
       <span className="text-muted-foreground hidden pr-2 pl-1 text-xs sm:inline">
         {t('shortcutHint')}

@@ -105,22 +105,41 @@ jobs:
 
           echo "$build_output"
 
-      - name: Deploy to Cloudflare Workers
+      - name: Deploy to Cloudflare Workers and sync runtime bindings atomically
         run: |
           set -euo pipefail
 
-          # First apply any pending Durable Object migrations via `wrangler deploy`.
-          # Cloudflare requires migrations to be deployed directly rather than via
-          # `wrangler versions upload`.
+          # Apply pending Durable Object SQLite migrations and deploy built Worker + static assets.
           npx wrangler deploy
 
-          # Then sync runtime secrets if configured
-          if [ -n "$BETTER_AUTH_SECRET" ]; then
-            echo "$BETTER_AUTH_SECRET" | npx wrangler secret put BETTER_AUTH_SECRET
-          fi
-          if [ -n "$GOOGLE_CLIENT_SECRET" ]; then
-            echo "$GOOGLE_CLIENT_SECRET" | npx wrangler secret put GOOGLE_CLIENT_SECRET
-          fi
-          if [ -n "$AUTH_MICROSOFT_ENTRA_ID_SECRET" ]; then
-            echo "$AUTH_MICROSOFT_ENTRA_ID_SECRET" | npx wrangler secret put AUTH_MICROSOFT_ENTRA_ID_SECRET
-          fi
+          # Atomically sync all configured Worker runtime environment values/secrets in a single deployment.
+          SECRETS_FILE="$(mktemp "${RUNNER_TEMP:-/tmp}/worker-secrets.XXXXXX.json")"
+          trap 'rm -f "$SECRETS_FILE"' EXIT
+
+          node --input-type=module - "$SECRETS_FILE" <<'EOF'
+          import { writeFileSync } from 'node:fs'
+
+          const targetPath = process.argv[2]
+          const runtimeKeys = [
+            'BETTER_AUTH_URL',
+            'BETTER_AUTH_SECRET',
+            'GOOGLE_CLIENT_ID',
+            'GOOGLE_CLIENT_SECRET',
+            'AUTH_MICROSOFT_ENTRA_ID_ID',
+            'AUTH_MICROSOFT_ENTRA_ID_SECRET',
+            'AUTH_MICROSOFT_ENTRA_ID_TENANT_ID',
+            'NEWS_API_BASE_URL',
+          ]
+
+          const payload = {}
+          for (const key of runtimeKeys) {
+            const value = process.env[key]?.trim()
+            if (value) {
+              payload[key] = value
+            }
+          }
+
+          writeFileSync(targetPath, JSON.stringify(payload), { mode: 0o600 })
+          EOF
+
+          npx wrangler secret bulk "$SECRETS_FILE"

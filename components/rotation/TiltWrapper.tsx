@@ -9,6 +9,8 @@ interface TiltWrapperProps {
   children: React.ReactNode
   mode?: 'fixed' | 'continuous'
   interval?: number
+  /** Only authenticated sessions should buffer and transmit rotation telemetry. */
+  telemetryEnabled?: boolean
 }
 
 interface PendingRotation {
@@ -16,10 +18,25 @@ interface PendingRotation {
   duration: number
 }
 
+interface FetchLaterInit extends RequestInit {
+  activateAfter?: number
+}
+
+interface FetchLaterResult {
+  readonly activated: boolean
+}
+
+type FetchLaterFn = (url: string, init?: FetchLaterInit) => FetchLaterResult
+
+declare global {
+  var fetchLater: FetchLaterFn | undefined
+}
+
 const BATCH_INTERVAL_MS = 5 * 60 * 1000 // Flush every 5 minutes
-const MAX_PENDING_ROTATIONS = 500
-// Mouse-follow updates below this delta are visually irrelevant and only cost a
-// React/Zustand render.
+const MAX_PENDING_ROTATIONS = 300
+// Server `recordRotation` enforces `duration <= 3600` and `count <= 300`.
+const MAX_BATCH_DURATION_SECONDS = 3600
+const MAX_BATCH_COUNT = 300
 const MIN_MOUSE_ANGLE_DELTA = 0.2
 const subscribeToHydration = () => () => {}
 const getHydratedSnapshot = () => true
@@ -28,6 +45,83 @@ const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 const MIN_RANDOM_ANGLE_DEGREES = 8
 const MAX_RANDOM_ANGLE_DEGREES = 20
 const MIN_RANDOM_ANGLE_DELTA_DEGREES = 8
+
+/**
+ * Install the minimal `fetchLater()` fallback when native browser support is
+ * absent, using `visibilitychange` + `fetch(..., { keepalive: true })` / `sendBeacon`
+ * so end-of-session flushes never require `beforeunload` (preserving bfcache).
+ */
+function ensureFetchLaterPolyfill(): FetchLaterFn | null {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return null
+  }
+
+  if (typeof globalThis.fetchLater === 'function') {
+    return globalThis.fetchLater
+  }
+
+  globalThis.fetchLater = function fetchLaterFallback(
+    url: string,
+    init: FetchLaterInit = {}
+  ): FetchLaterResult {
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined
+    let activated = false
+
+    function destroy() {
+      document.removeEventListener('visibilitychange', handleVisibility)
+      if (timeoutHandle !== undefined) {
+        clearTimeout(timeoutHandle)
+      }
+    }
+
+    function sendNow() {
+      if (activated) {
+        destroy()
+        return
+      }
+      if (!(init.signal && init.signal.aborted)) {
+        if (
+          (typeof Request !== 'undefined' && 'keepalive' in Request.prototype) ||
+          init.method !== 'POST' ||
+          init.headers
+        ) {
+          void fetch(url, { ...init, keepalive: true }).catch(() => undefined)
+          activated = true
+        } else if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+          activated = navigator.sendBeacon(url, init.body as BodyInit | null)
+        }
+      }
+      destroy()
+    }
+
+    function handleVisibility() {
+      if (document.visibilityState === 'hidden') {
+        sendNow()
+      }
+    }
+
+    if (document.visibilityState === 'hidden') {
+      queueMicrotask(sendNow)
+    } else {
+      document.addEventListener('visibilitychange', handleVisibility)
+      if (typeof init.activateAfter === 'number' && init.activateAfter >= 0) {
+        timeoutHandle = setTimeout(sendNow, init.activateAfter)
+      }
+    }
+
+    if (init.signal) {
+      init.signal.addEventListener('abort', destroy, { once: true })
+    }
+
+    return {
+      get activated() {
+        return activated
+      },
+    }
+  }
+
+  return globalThis.fetchLater
+}
 
 function getNextRandomAngle(previousAngle: number): number {
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -65,10 +159,38 @@ function getReducedMotionSnapshot() {
 
 const getServerReducedMotionSnapshot = () => false
 
+function summarizeChunk(entries: PendingRotation[]): {
+  consumed: number
+  angle: number
+  duration: number
+} {
+  const slice = entries.slice(0, MAX_BATCH_COUNT)
+  let totalDuration = 0
+  let consumed = 0
+  let lastAngle = slice[0]?.angle ?? 0
+
+  for (const item of slice) {
+    const clampedItemDuration = Math.min(Math.max(0, item.duration), MAX_BATCH_DURATION_SECONDS)
+    if (consumed > 0 && totalDuration + clampedItemDuration > MAX_BATCH_DURATION_SECONDS) {
+      break
+    }
+    totalDuration = Math.min(MAX_BATCH_DURATION_SECONDS, totalDuration + clampedItemDuration)
+    lastAngle = item.angle
+    consumed += 1
+  }
+
+  return {
+    consumed,
+    angle: lastAngle,
+    duration: totalDuration,
+  }
+}
+
 export function TiltWrapper({
   children,
   mode: propMode,
   interval: propInterval,
+  telemetryEnabled = true,
 }: TiltWrapperProps) {
   const { angle, setAngle, isPaused, mode, interval } = useRotationStore()
   const isHydrated = useSyncExternalStore(
@@ -80,6 +202,8 @@ export function TiltWrapper({
   const previousAngle = useRef<number>(0)
   const pendingRotations = useRef<PendingRotation[]>([])
   const flushInFlight = useRef(false)
+  const deferredController = useRef<AbortController | null>(null)
+  const deferredResult = useRef<FetchLaterResult | null>(null)
   const mouseFrame = useRef<number | null>(null)
   const latestMouseAngle = useRef<number>(0)
   const pathname = usePathname()
@@ -89,80 +213,135 @@ export function TiltWrapper({
     getServerReducedMotionSnapshot
   )
 
-  // Use props if provided, otherwise use store values
   const effectiveMode = propMode ?? mode
   const effectiveInterval = propInterval ?? interval
   const fallbackPathname = typeof window !== 'undefined' ? window.location.pathname : ''
   const resolvedPathname = pathname || fallbackPathname
 
-  // Disable rotation on settings and RSS pages (including localized/nested paths)
   const isSettingsPage =
     typeof resolvedPathname === 'string' && /(^|\/)(settings|rss)(\/|$)/.test(resolvedPathname)
   const safeAngle = Number.isFinite(angle) ? Math.max(-25, Math.min(25, angle)) : 0
 
-  // Flush pending rotations to server (batch upload)
+  const cancelDeferredBeacon = useCallback(() => {
+    if (deferredController.current) {
+      deferredController.current.abort()
+      deferredController.current = null
+      deferredResult.current = null
+    }
+  }, [])
+
+  const scheduleDeferredBeacon = useCallback(() => {
+    if (!telemetryEnabled) {
+      cancelDeferredBeacon()
+      pendingRotations.current = []
+      return
+    }
+
+    if (deferredResult.current?.activated) {
+      pendingRotations.current = []
+      deferredResult.current = null
+      deferredController.current = null
+    }
+
+    if (pendingRotations.current.length === 0) {
+      cancelDeferredBeacon()
+      return
+    }
+
+    const fetchLaterFn = ensureFetchLaterPolyfill()
+    if (!fetchLaterFn) {
+      return
+    }
+
+    cancelDeferredBeacon()
+    const chunk = summarizeChunk(pendingRotations.current)
+    if (chunk.consumed === 0) {
+      return
+    }
+
+    const controller = new AbortController()
+    deferredController.current = controller
+
+    try {
+      deferredResult.current = fetchLaterFn('/api/stats/rotation', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          angle: chunk.angle,
+          duration: chunk.duration,
+          count: chunk.consumed,
+          date: getLocalStatsDate(),
+        }),
+        signal: controller.signal,
+      })
+    } catch {
+      deferredController.current = null
+      deferredResult.current = null
+    }
+  }, [cancelDeferredBeacon, telemetryEnabled])
+
+  // Flush pending rotations to server (confirmed batch upload)
   const flushRotations = useCallback(() => {
-    if (flushInFlight.current) return
+    if (!telemetryEnabled) {
+      cancelDeferredBeacon()
+      pendingRotations.current = []
+      return
+    }
 
-    const batch = pendingRotations.current
-    if (batch.length === 0) return
+    if (deferredResult.current?.activated) {
+      pendingRotations.current = []
+      deferredResult.current = null
+      deferredController.current = null
+      return
+    }
 
-    // Send the latest rotation as a summary (total count preserved in duration sum)
-    const lastEntry = batch[batch.length - 1]
-    const totalDuration = batch.reduce((sum, r) => sum + r.duration, 0)
+    if (flushInFlight.current || pendingRotations.current.length === 0) {
+      return
+    }
 
+    const chunk = summarizeChunk(pendingRotations.current)
+    if (chunk.consumed === 0) {
+      return
+    }
+
+    cancelDeferredBeacon()
     flushInFlight.current = true
-    recordRotationViaApi(lastEntry.angle, totalDuration, batch.length)
-      .then((delivered) => {
-        if (delivered) {
-          // Drop only the entries that were sent; rotations buffered while the
-          // request was in flight must survive.
-          pendingRotations.current = pendingRotations.current.slice(batch.length)
+    recordRotationViaApi(chunk.angle, chunk.duration, chunk.consumed)
+      .then((outcome) => {
+        if (outcome === 'delivered' || outcome === 'drop') {
+          pendingRotations.current = pendingRotations.current.slice(chunk.consumed)
+          scheduleDeferredBeacon()
           return
         }
 
-        // Keep the batch so the next flush retries it instead of losing stats.
         if (pendingRotations.current.length > MAX_PENDING_ROTATIONS) {
           pendingRotations.current = pendingRotations.current.slice(-MAX_PENDING_ROTATIONS)
         }
+        scheduleDeferredBeacon()
       })
       .catch(() => {
-        // Network failure: keep the batch for the next flush.
+        scheduleDeferredBeacon()
       })
       .finally(() => {
         flushInFlight.current = false
       })
-  }, [])
+  }, [cancelDeferredBeacon, scheduleDeferredBeacon, telemetryEnabled])
 
-  // Flush rotations on page unload
+  // Periodically flush rotation batch while active
   useEffect(() => {
-    const handleUnload = () => {
-      if (pendingRotations.current.length > 0) {
-        const batch = pendingRotations.current
-        const lastEntry = batch[batch.length - 1]
-        const totalDuration = batch.reduce((sum, r) => sum + r.duration, 0)
-        // Use sendBeacon for reliable page-unload reporting
-        const data = JSON.stringify({
-          angle: lastEntry.angle,
-          duration: totalDuration,
-          count: batch.length,
-          date: getLocalStatsDate(),
-        })
-        navigator.sendBeacon?.('/api/stats/rotation', data)
-      }
+    if (!telemetryEnabled) {
+      cancelDeferredBeacon()
+      pendingRotations.current = []
+      return
     }
-    window.addEventListener('beforeunload', handleUnload)
-    return () => window.removeEventListener('beforeunload', handleUnload)
-  }, [])
 
-  // Periodically flush rotation batch
-  useEffect(() => {
     const timer = setInterval(flushRotations, BATCH_INTERVAL_MS)
     return () => {
       clearInterval(timer)
-      flushRotations() // Flush on cleanup
+      flushRotations()
     }
-  }, [flushRotations])
+  }, [cancelDeferredBeacon, flushRotations, telemetryEnabled])
 
   // Manually rehydrate zustand store after mount
   useEffect(() => {
@@ -180,29 +359,39 @@ export function TiltWrapper({
     }
   }, [angle, isSettingsPage, setAngle])
 
-  // Handle rotation logic
+  // Handle continuous rotation logic
   useEffect(() => {
     if (!isHydrated) return
 
     if (isPaused || effectiveMode === 'fixed' || prefersReducedMotion || isSettingsPage) {
+      lastRotationTime.current = null
       return
     }
 
-    // Continuous mode: change angle at intervals
+    lastRotationTime.current = Date.now()
+    const maxSingleStepSeconds = Math.max(effectiveInterval * 3, 180)
+
     const timer = setInterval(() => {
       const newAngle = getNextRandomAngle(previousAngle.current)
       setAngle(newAngle)
 
-      // Buffer rotation for batch reporting
       const now = Date.now()
-      const previousTime = lastRotationTime.current ?? now
-      const duration = Math.round((now - previousTime) / 1000)
+      const previousTime = lastRotationTime.current ?? now - effectiveInterval * 1000
+      const rawDuration = Math.round((now - previousTime) / 1000)
+      // Cap each step so background tab throttling or system sleep never poisons
+      // the batch above the server's 3600s validation ceiling.
+      const duration = Math.min(Math.max(0, rawDuration), maxSingleStepSeconds)
       lastRotationTime.current = now
 
-      // Only buffer if there's a significant angle change
       if (Math.abs(newAngle - previousAngle.current) > 0.5) {
-        pendingRotations.current.push({ angle: newAngle, duration })
         previousAngle.current = newAngle
+        if (telemetryEnabled) {
+          pendingRotations.current.push({ angle: newAngle, duration })
+          if (pendingRotations.current.length > MAX_PENDING_ROTATIONS) {
+            pendingRotations.current = pendingRotations.current.slice(-MAX_PENDING_ROTATIONS)
+          }
+          scheduleDeferredBeacon()
+        }
       }
     }, effectiveInterval * 1000)
 
@@ -215,6 +404,8 @@ export function TiltWrapper({
     isSettingsPage,
     setAngle,
     isHydrated,
+    telemetryEnabled,
+    scheduleDeferredBeacon,
   ])
 
   // Handle manual mode (mouse follow)
@@ -226,9 +417,6 @@ export function TiltWrapper({
         const xFactor = (e.clientX / window.innerWidth) * 2 - 1
         latestMouseAngle.current = xFactor * 15
 
-        // Coalesce to one update per animation frame: mousemove can fire
-        // hundreds of times per second and each call re-rendered the whole
-        // tilt tree.
         if (mouseFrame.current !== null) return
 
         mouseFrame.current = window.requestAnimationFrame(() => {
@@ -251,7 +439,6 @@ export function TiltWrapper({
     }
   }, [effectiveMode, prefersReducedMotion, isSettingsPage, setAngle, isHydrated])
 
-  // Render without animation on reduced motion or settings-like pages
   if (prefersReducedMotion || isSettingsPage) {
     return (
       <div

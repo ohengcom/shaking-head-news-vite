@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreDependencies": ["cloudflare", "tailwindcss", "tailwindcss-animate"],
+  "ignoreDependencies": ["tailwindcss", "tailwindcss-animate"],
   "project": [
     "src/**/*.{ts,tsx}",
     "components/**/*.{ts,tsx}",

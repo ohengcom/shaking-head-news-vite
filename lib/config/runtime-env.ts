@@ -49,12 +49,18 @@ export function getRuntimeMode(): string {
     return importMetaEnv.MODE
   }
 
+  if (importMetaEnv?.DEV === true) {
+    return 'development'
+  }
+
   const processEnv = getProcessEnv()
   if (typeof processEnv?.NODE_ENV === 'string' && processEnv.NODE_ENV.length > 0) {
     return processEnv.NODE_ENV
   }
 
-  return 'development'
+  // Fail closed when bundled outside Vite without NODE_ENV so production
+  // Workers never expose internal error messages or non-production preview flags.
+  return 'production'
 }
 
 export function isDevelopmentRuntime(): boolean {

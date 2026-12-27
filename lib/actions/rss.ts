@@ -2,11 +2,12 @@ import { auth } from '@/lib/auth'
 import { XMLParser } from 'fast-xml-parser'
 import { StorageKeys } from '@/lib/storage'
 import { readUserDoc, updateUserDoc } from '@/lib/server/user-doc'
-import { safeFetch, UnsafeUrlError } from '@/lib/utils/safe-fetch'
-import { RSSSourceSchema, RSSSource } from '@/types/rss'
+import { assertSafeExternalUrl, safeFetch, UnsafeUrlError } from '@/lib/utils/safe-fetch'
+import { RSSSourceSchema, RSSSourceInputSchema, RSSSource } from '@/types/rss'
 import {
   APIError,
   AuthError,
+  ForbiddenError,
   NotFoundError,
   RateLimitError,
   ValidationError,
@@ -19,7 +20,6 @@ import { getUserTier } from '@/lib/tier-server'
 
 const MAX_RSS_SOURCES = 50
 const FEED_PROBE_TIMEOUT_MS = 8 * 1000
-// Only the beginning of the document is needed to confirm it is a feed.
 const FEED_PROBE_MAX_BYTES = 64 * 1024
 
 // 默认 RSS 源（Guest 用户可见）
@@ -59,12 +59,42 @@ const DEFAULT_RSS_SOURCES: RSSSource[] = [
   },
 ]
 
+async function assertCustomRssEntitlement(): Promise<void> {
+  const { features } = await getUserTier()
+  if (!features.customRssEnabled) {
+    throw new ForbiddenError('Custom RSS management requires a Pro subscription')
+  }
+}
+
+async function assertOpmlEntitlement(): Promise<void> {
+  const { features } = await getUserTier()
+  if (!features.opmlImportExportEnabled) {
+    throw new ForbiddenError('OPML import and export require a Pro subscription')
+  }
+}
+
+function validateSafeRssUrl(rawUrl: string): string {
+  const sanitized = sanitizeUrl(rawUrl)
+  if (!sanitized) {
+    throw new ValidationError('Invalid RSS URL')
+  }
+
+  try {
+    return assertSafeExternalUrl(sanitized).toString()
+  } catch (error) {
+    if (error instanceof UnsafeUrlError) {
+      throw new ValidationError('RSS URL is blocked for security reasons')
+    }
+    throw new ValidationError('Invalid RSS URL')
+  }
+}
+
 // 获取默认 RSS 源（Guest 用户）
 export async function getDefaultRSSSources(): Promise<RSSSource[]> {
   return DEFAULT_RSS_SOURCES
 }
 
-// 获取用户的 RSS 源列表
+// 获取用户的 RSS 源列表（Pro 专属）
 export async function getRSSSources(): Promise<RSSSource[]> {
   const session = await auth()
 
@@ -72,13 +102,14 @@ export async function getRSSSources(): Promise<RSSSource[]> {
     return []
   }
 
+  const { features } = await getUserTier()
+  if (!features.customRssEnabled) {
+    return []
+  }
+
   const key = StorageKeys.userRSSSources(session.user.id)
-  // Strict read: a transient storage failure must abort the caller instead of
-  // returning an empty list that a later write would persist over the data.
   const sources = (await readUserDoc<unknown[]>(key, { strict: true })) || []
 
-  // Skip individually invalid entries instead of dropping the whole list, so
-  // one corrupted source can never wipe the stored list on the next write.
   const validSources: RSSSource[] = []
   sources.forEach((source, index) => {
     try {
@@ -114,7 +145,6 @@ async function readResponsePrefix(response: Response, maxBytes: number): Promise
     text += decoder.decode()
     return text
   } finally {
-    // Stop downloading the rest of the feed; only the prefix was needed.
     await reader.cancel().catch(() => undefined)
     reader.releaseLock()
   }
@@ -124,16 +154,6 @@ function looksLikeFeed(payload: string): boolean {
   return /<(rss|feed|rdf:RDF)\b/i.test(payload)
 }
 
-/**
- * Verify a user-supplied feed URL before storing it.
- *
- * This runs through `safeFetch`, which validates the scheme, the port, embedded
- * credentials, private/reserved hosts and every redirect hop. The previous
- * implementation issued a bare `fetch(url, { method: 'HEAD' })`, which followed
- * redirects to internal addresses and turned "add source" into a blind SSRF
- * probe. Only a small prefix of the body is read, so a hostile or huge document
- * cannot exhaust memory or CPU.
- */
 async function assertReachableFeed(url: string): Promise<void> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), FEED_PROBE_TIMEOUT_MS)
@@ -173,8 +193,8 @@ async function assertReachableFeed(url: string): Promise<void> {
   }
 }
 
-// 添加 RSS 源
-export async function addRSSSource(source: Omit<RSSSource, 'id' | 'order' | 'failureCount'>) {
+// 添加 RSS 源 (Pro 专属)
+export async function addRSSSource(rawSource: unknown) {
   try {
     const session = await auth()
 
@@ -182,7 +202,8 @@ export async function addRSSSource(source: Omit<RSSSource, 'id' | 'order' | 'fai
       throw new AuthError('Please sign in to add RSS sources')
     }
 
-    // 速率限制：敏感操作限流（STRICT 档）
+    await assertCustomRssEntitlement()
+
     const rateLimitResult = await rateLimitByAction(session.user.id, 'add-rss', {
       ...RateLimitTiers.STRICT,
     })
@@ -191,11 +212,8 @@ export async function addRSSSource(source: Omit<RSSSource, 'id' | 'order' | 'fai
       throw new RateLimitError('Too many RSS sources added. Please try again later.')
     }
 
-    // 清理和验证输入
-    const sanitizedUrl = sanitizeUrl(source.url)
-    if (!sanitizedUrl) {
-      throw new ValidationError('Invalid RSS URL')
-    }
+    const source = validateOrThrow(RSSSourceInputSchema, rawSource)
+    const sanitizedUrl = validateSafeRssUrl(source.url)
 
     const sanitizedSource = {
       ...source,
@@ -204,11 +222,10 @@ export async function addRSSSource(source: Omit<RSSSource, 'id' | 'order' | 'fai
       description: source.description
         ? sanitizeString(source.description, { maxLength: 500 })
         : undefined,
-      tags: source.tags.map((tag) => sanitizeString(tag, { maxLength: 50 })),
+      tags: (source.tags ?? []).map((tag) => sanitizeString(tag, { maxLength: 50 })),
     }
 
     const existing = await getRSSSources()
-    // Fail fast before opening a network connection.
     if (existing.length >= MAX_RSS_SOURCES) {
       throw new ValidationError(`Maximum number of RSS sources (${MAX_RSS_SOURCES}) reached`)
     }
@@ -245,16 +262,15 @@ export async function addRSSSource(source: Omit<RSSSource, 'id' | 'order' | 'fai
   } catch (error) {
     logError(error, {
       action: 'addRSSSource',
-      source,
+      source: rawSource,
     })
     throw error
   }
 }
 
-// 允许客户端修改的字段白名单。id/order/failureCount 由服务端维护。
 const UPDATABLE_RSS_FIELDS = ['name', 'url', 'description', 'language', 'enabled', 'tags'] as const
 
-// 更新 RSS 源
+// 更新 RSS 源 (Pro 专属)
 export async function updateRSSSource(id: string, updates: Partial<RSSSource>) {
   try {
     const session = await auth()
@@ -263,7 +279,8 @@ export async function updateRSSSource(id: string, updates: Partial<RSSSource>) {
       throw new AuthError('Please sign in to update RSS sources')
     }
 
-    // 速率限制：每分钟最多200次更新 (Relaxed +)
+    await assertCustomRssEntitlement()
+
     const rateLimitResult = await rateLimitByAction(session.user.id, 'update-rss', {
       limit: 200,
       window: 60,
@@ -279,11 +296,7 @@ export async function updateRSSSource(id: string, updates: Partial<RSSSource>) {
       if (value === undefined) continue
 
       if (field === 'url') {
-        const sanitizedUrl = sanitizeUrl(String(value))
-        if (!sanitizedUrl) {
-          throw new ValidationError('Invalid RSS URL')
-        }
-        patch.url = sanitizedUrl
+        patch.url = validateSafeRssUrl(String(value))
         continue
       }
 
@@ -361,7 +374,7 @@ export async function updateRSSSource(id: string, updates: Partial<RSSSource>) {
   }
 }
 
-// 删除 RSS 源
+// 删除 RSS 源 (Pro 专属)
 export async function deleteRSSSource(id: string) {
   try {
     const session = await auth()
@@ -369,6 +382,8 @@ export async function deleteRSSSource(id: string) {
     if (!session?.user?.id) {
       throw new AuthError('Please sign in to delete RSS sources')
     }
+
+    await assertCustomRssEntitlement()
 
     const result = await updateUserDoc<unknown[]>(
       StorageKeys.userRSSSources(session.user.id),
@@ -396,7 +411,7 @@ export async function deleteRSSSource(id: string) {
   }
 }
 
-// 重新排序 RSS 源
+// 重新排序 RSS 源 (Pro 专属)
 export async function reorderRSSSources(sourceIds: string[]) {
   try {
     const session = await auth()
@@ -404,6 +419,8 @@ export async function reorderRSSSources(sourceIds: string[]) {
     if (!session?.user?.id) {
       throw new AuthError('Please sign in to reorder RSS sources')
     }
+
+    await assertCustomRssEntitlement()
 
     if (new Set(sourceIds).size !== sourceIds.length) {
       throw new ValidationError('Reorder payload must not contain duplicate ids')
@@ -413,9 +430,6 @@ export async function reorderRSSSources(sourceIds: string[]) {
       StorageKeys.userRSSSources(session.user.id),
       (current) => {
         const list = Array.isArray(current) ? current : []
-        // A reorder is a permutation: it must include every source exactly
-        // once. Accepting a subset used to delete the missing sources, and
-        // duplicates used to clone entries.
         if (list.length !== sourceIds.length) {
           throw new ValidationError('Reorder payload must include every RSS source once')
         }
@@ -446,7 +460,6 @@ export async function reorderRSSSources(sourceIds: string[]) {
   }
 }
 
-// XML 属性值转义，防止 XSS/注入
 function escapeXmlAttr(str: string): string {
   return str
     .replace(/&/g, '&amp;')
@@ -456,7 +469,7 @@ function escapeXmlAttr(str: string): string {
     .replace(/'/g, '&apos;')
 }
 
-// 导出 OPML
+// 导出 OPML (Pro 专属)
 export async function exportOPML() {
   try {
     const session = await auth()
@@ -464,6 +477,8 @@ export async function exportOPML() {
     if (!session?.user?.id) {
       throw new AuthError('Please sign in to export RSS sources')
     }
+
+    await assertOpmlEntitlement()
 
     const sources = await getRSSSources()
 
@@ -499,7 +514,7 @@ export async function exportOPML() {
   }
 }
 
-// 导入 OPML (Pro only)
+// 导入 OPML (Pro 专属)
 export async function importOPML(
   opmlContent: string
 ): Promise<{ imported: number; skipped: number }> {
@@ -510,13 +525,8 @@ export async function importOPML(
       throw new AuthError('Please sign in to import RSS sources')
     }
 
-    // 检查 Pro 权限
-    const { features } = await getUserTier()
-    if (!features.opmlImportExportEnabled) {
-      throw new AuthError('OPML import requires Pro subscription')
-    }
+    await assertOpmlEntitlement()
 
-    // 速率限制
     const rateLimitResult = await rateLimitByAction(session.user.id, 'import-opml', {
       ...RateLimitTiers.STRICT,
     })
@@ -525,7 +535,6 @@ export async function importOPML(
       throw new RateLimitError('Too many import attempts. Please try again later.')
     }
 
-    // 解析 OPML
     const parsedSources = parseOPML(opmlContent)
 
     if (parsedSources.length === 0) {
@@ -535,8 +544,6 @@ export async function importOPML(
     let imported = 0
     let skipped = 0
 
-    // The whole merge runs inside one versioned update so a concurrent add or
-    // delete cannot be lost between reading and writing the list.
     await updateUserDoc<unknown[]>(StorageKeys.userRSSSources(session.user.id), (current) => {
       const list = Array.isArray(current) ? current : []
       const seenUrls = new Set(
@@ -642,7 +649,11 @@ function getXmlAttribute(node: XmlRecord, names: string[]): string | null {
       (key) => key.toLowerCase() === name.toLowerCase()
     )
     const caseInsensitiveValue = caseInsensitiveKey ? node[caseInsensitiveKey] : undefined
-    if (typeof caseInsensitiveValue === 'string' && caseInsensitiveValue.trim()) {
+    if (
+      typeof caseInsensitiveValue === 'string' &&
+      typeof caseInsensitiveValue === 'string' &&
+      caseInsensitiveValue.trim()
+    ) {
       return caseInsensitiveValue
     }
   }
@@ -650,7 +661,6 @@ function getXmlAttribute(node: XmlRecord, names: string[]): string | null {
   return null
 }
 
-// 解析 OPML 内容
 function parseOPML(content: string): Omit<RSSSource, 'id' | 'order' | 'failureCount'>[] {
   const sources: Omit<RSSSource, 'id' | 'order' | 'failureCount'>[] = []
   const parser = new XMLParser({
@@ -672,20 +682,26 @@ function parseOPML(content: string): Omit<RSSSource, 'id' | 'order' | 'failureCo
     const text = getXmlAttribute(outline, ['text', 'title'])
     const type = getXmlAttribute(outline, ['type'])
 
-    // 只处理 RSS 类型的 outline
     if (!xmlUrl || (type && type.toLowerCase() !== 'rss')) {
       continue
     }
 
-    // 验证 URL
-    const sanitizedUrl = sanitizeUrl(xmlUrl)
-    if (!sanitizedUrl) {
+    // Enforce full SSRF validation (http/https absolute URL, allowed ports,
+    // no embedded credentials, no private/reserved hosts) on OPML entries.
+    let safeParsedUrl: URL
+    try {
+      const sanitizedUrl = sanitizeUrl(xmlUrl)
+      if (!sanitizedUrl) {
+        continue
+      }
+      safeParsedUrl = assertSafeExternalUrl(sanitizedUrl)
+    } catch {
       continue
     }
 
     sources.push({
-      name: sanitizeString(text || new URL(sanitizedUrl).hostname, { maxLength: 200 }),
-      url: sanitizedUrl,
+      name: sanitizeString(text || safeParsedUrl.hostname, { maxLength: 200 }),
+      url: safeParsedUrl.toString(),
       description: '',
       language: 'zh',
       enabled: true,

@@ -104,17 +104,18 @@ final origin so Better Auth issues cookies for the right host.
 
 ## Free Plan Limits
 
-This app is designed to run on the Workers free plan, but the quota ceilings matter:
+This app is architected specifically to stay inside the Cloudflare Workers Free plan ceilings:
 
-| Resource                          | Free plan limit | How this app stays inside it                                                                                                                      |
-| --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Worker requests                   | 100,000 / day   | Static assets are served free and unlimited; `run_worker_first` only invokes the Worker for `/`, `/api/*`, and `/ads.txt`                         |
-| CPU time                          | 10 ms / request | Home feed snapshot is edge-cached; OPML imports are capped at 512 KB                                                                              |
-| Subrequests                       | 50 / request    | Hot lists use a 5-minute cache; custom RSS fetches are capped at 30 sources with a single attempt each; `getSummaryStats` reads one 30-day window |
-| Simultaneous outbound connections | 6 / request     | Parallel upstream fetches queue automatically                                                                                                     |
-| KV reads                          | 100,000 / day   | Sessions, settings, stats, and RSS lists are per-key reads                                                                                        |
-| KV writes                         | 1,000 / day     | Rotation beacons and stats reads use an in-memory rate limiter; only the stats write itself touches KV                                            |
-| KV storage                        | 1 GB            | Stats keys carry a 90-day TTL                                                                                                                     |
+| Resource                          | Free plan limit     | How this app stays inside it                                                                                                                                         |
+| --------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker requests                   | 100,000 / day       | Static assets are served free and unlimited; `run_worker_first` only invokes the Worker for `/`, `/api/*`, and `/ads.txt`; guests send zero rotation telemetry       |
+| CPU time                          | 10 ms / request     | Home feed snapshot is edge-cached; JSON payloads are capped at 64 KB and OPML imports at 512 KB                                                                      |
+| External subrequests              | 50 / request        | Hot lists use a 5-minute + 10-minute edge cache; custom RSS is Pro-only and capped at 10 cached feeds per request                                                    |
+| Simultaneous outbound connections | 6 / request         | Parallel upstream fetches queue automatically                                                                                                                        |
+| Durable Object requests           | 100,000 / day       | All per-user documents (`settings`, `rss-sources`, daily `stats`) colocate in one `user:<id>` DO; 30-day stats summaries execute as a single `readMany` RPC          |
+| DO SQLite rows read / written     | 5M / 100,000 / day  | Local SQLite handles settings, stats, and rate limits; expired rows are pruned opportunistically and ephemeral auth tokens are bounded to 16 shared shards           |
+| DO SQLite stored data             | 5 GB total          | Daily stats carry a 90-day retention TTL                                                                                                                             |
+| KV reads / writes                 | 100,000 / 1,000/day | Legacy KV keys are lazily imported at most once per key (`kv_imports` tracking), and steady-state DO writes do not mirror back to KV, keeping daily KV writes near 0 |
 
 KV quotas reset daily at 00:00 UTC. If a quota is exceeded, operations of that type fail
 until the reset — watch Worker logs (observability is enabled) for KV error spikes.

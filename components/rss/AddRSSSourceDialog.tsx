@@ -25,7 +25,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { addRSSSourceViaApi } from '@/lib/api/rss-client'
 
-export function AddRSSSourceDialog() {
+interface AddRSSSourceDialogProps {
+  onAdded?: () => void
+}
+
+export function AddRSSSourceDialog({ onAdded }: AddRSSSourceDialogProps) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [formData, setFormData] = useState({
@@ -57,7 +61,10 @@ export function AddRSSSourceDialog() {
       }
 
       try {
-        new URL(formData.url)
+        const parsed = new URL(formData.url)
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          throw new Error('Invalid scheme')
+        }
       } catch {
         toast({
           title: t('error'),
@@ -96,7 +103,11 @@ export function AddRSSSourceDialog() {
         tags: '',
       })
       setOpen(false)
-      router.refresh()
+      if (onAdded) {
+        onAdded()
+      } else {
+        router.refresh()
+      }
     } catch (error) {
       toast({
         title: t('error'),
@@ -112,7 +123,7 @@ export function AddRSSSourceDialog() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>
-          <Plus className="mr-2 h-4 w-4" />
+          <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
           {t('addSource')}
         </Button>
       </DialogTrigger>

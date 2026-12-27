@@ -20,12 +20,22 @@ export class APIError extends Error {
 }
 
 /**
- * Authentication Error
+ * Authentication Error (401)
  */
 export class AuthError extends APIError {
   constructor(message: string = 'Unauthorized') {
     super(message, 401, 'AUTH_ERROR')
     this.name = 'AuthError'
+  }
+}
+
+/**
+ * Authorization / Entitlement Error (403)
+ */
+export class ForbiddenError extends APIError {
+  constructor(message: string = 'Forbidden') {
+    super(message, 403, 'FORBIDDEN')
+    this.name = 'ForbiddenError'
   }
 }
 

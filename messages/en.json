@@ -30,7 +30,10 @@
     "rss": "RSS Management",
     "login": "Sign In",
     "logout": "Sign Out",
-    "about": "About"
+    "about": "About",
+    "primaryNav": "Primary",
+    "openMenu": "Open navigation menu",
+    "skipToContent": "Skip to main content"
   },
   "home": {
     "title": "Welcome to Shaking Head News",
@@ -272,7 +275,7 @@
     "add": "Add",
     "adding": "Adding...",
     "selectOpmlFile": "Please select an OPML or XML file",
-    "fileTooLarge": "File size must not exceed 1 MB",
+    "fileTooLarge": "File size must not exceed 512 KB",
     "importSuccess": "Imported {imported} RSS sources successfully",
     "importSuccessWithSkipped": "Imported {imported} RSS sources and skipped {skipped} duplicates or over-limit items",
     "importFailed": "Failed to import OPML",
@@ -318,6 +321,10 @@
     "background": "Project Background",
     "backgroundDescription": "Long reading sessions on computers and phones often keep people in one posture. This project uses gentle page rotation while reading news to prompt posture breaks.",
     "techStack": "Tech Stack",
+    "termsTitle": "Terms of Service",
+    "termsDescription": "This application provides gentle posture-break prompts and aggregated news reading only. It is not a medical or therapeutic tool; pause page rotation immediately if you experience discomfort.",
+    "privacyTitle": "Privacy Policy",
+    "privacyDescription": "When signed in, we store only your account identifier, UI preferences, custom RSS subscriptions, and posture-break statistics (retained for 90 days). We do not sell personal data.",
     "license": "This project is licensed under the MPL-2.0 License."
   },
   "tier": {
@@ -415,7 +422,7 @@
       "customRssOpml": "Custom + OPML",
       "continuousFixed": "Continuous mode (fixed)",
       "selectable": "Fixed + Continuous selectable",
-      "fixed30s": "30s (fixed)",
+      "fixed30s": "10s (default)",
       "adjustable5to60": "5-60s adjustable",
       "fixed15deg": "15° (fixed)",
       "adjustable8to25": "8-25° adjustable",

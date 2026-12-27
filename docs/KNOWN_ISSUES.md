@@ -14,15 +14,11 @@ and `404` responses to a single warning, but production still logs the full erro
 
 ## 3. Pro Is a Self-Hosted Preview
 
-The Pro tier is currently a feature preview flag stored in user settings. There is no billing or
-entitlement provider in this repository. Self-hosted deployers can keep the preview, wire it to
-their own entitlement system, or remove the toggle route.
+The Pro tier (unlocking custom RSS feeds, OPML import/export, ad-free reading, full statistics, and health reminders) is currently a feature preview flag stored in user settings inside each user's SQLite Durable Object. There is no billing or entitlement provider in this repository. Self-hosted deployers can keep the preview, wire it to their own entitlement system, or remove the toggle route.
 
 ## 4. RSS Parsing Is Best-Effort
 
-RSS parsing uses `fast-xml-parser`, but OPML import still uses simple outline extraction. This is
-acceptable for personal feeds, but a public multi-user deployment should add stricter file limits,
-streaming safeguards, and a more complete OPML parser.
+RSS parsing and OPML import use `fast-xml-parser` with SSRF URL filtering (`assertSafeExternalUrl`) and bounded payload limits (64 KB probe, 1 MB feed, 512 KB OPML). However, Workers cannot pre-resolve arbitrary public DNS records before `fetch()`, so high-assurance multi-tenant deployments should pair `safeFetch` with Cloudflare network-level egress policies.
 
 ## 5. Home Feed Cache Is Edge-Local
 

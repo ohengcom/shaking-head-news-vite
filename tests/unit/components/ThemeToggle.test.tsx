@@ -152,8 +152,26 @@ describe('ThemeToggle', () => {
     const button = screen.getByRole('button')
     fireEvent.click(button)
 
-    // When theme is 'system', it should toggle to light (since it's not 'dark')
+    // When theme is 'system' and resolvedTheme is undefined, it falls back to light and toggles to dark
     expect(mockSetTheme).toHaveBeenCalledWith('dark')
+  })
+
+  it('should toggle immediately to light when system theme resolves to dark', async () => {
+    mockUseTheme.mockReturnValue({
+      theme: 'system',
+      resolvedTheme: 'dark',
+      setTheme: mockSetTheme,
+    })
+
+    render(<ThemeToggle />)
+
+    await waitFor(() => {
+      const button = screen.getByRole('button')
+      expect(button).not.toBeDisabled()
+    })
+
+    fireEvent.click(screen.getByRole('button'))
+    expect(mockSetTheme).toHaveBeenCalledWith('light')
   })
 
   it('should render icon with correct size class', async () => {

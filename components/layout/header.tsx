@@ -1,5 +1,6 @@
 ﻿import Link from '@/lib/link'
-import { Newspaper, Sparkles, Crown } from 'lucide-react'
+import { usePathname } from '@/lib/router'
+import { Newspaper, Sparkles, Crown, Menu } from 'lucide-react'
 import { ThemeToggle } from '@/components/settings/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/lib/i18n'
@@ -15,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useUserTier } from '@/hooks/use-user-tier'
+import { cn } from '@/lib/utils'
 
 function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -55,6 +57,7 @@ function getFallbackAvatarDataUrl(initials: string): string {
 
 export function Header() {
   const { user, isGuest, isMember, isPro, isLoading } = useUserTier()
+  const pathname = usePathname()
   const t = useTranslations('nav')
   const tCommon = useTranslations('common')
   const tTier = useTranslations('tier')
@@ -62,8 +65,27 @@ export function Header() {
   const userInitials = getUserInitials(user?.name, user?.email)
   const userAvatarSrc = user?.image || getFallbackAvatarDataUrl(userInitials)
 
+  const navItems = [
+    { href: '/', label: t('home') },
+    { href: '/stats', label: t('stats') },
+    { href: '/settings', label: t('settings') },
+    ...(isPro ? [{ href: '/rss', label: t('rss') }] : []),
+    { href: '/features', label: t('features') },
+    { href: '/about', label: t('about') },
+  ]
+
+  const isCurrentPath = (href: string) =>
+    href === '/' ? pathname === '/' : pathname === href || pathname?.startsWith(`${href}/`)
+
   return (
     <>
+      <a
+        href="#main-content"
+        className="bg-primary text-primary-foreground focus-visible:ring-ring sr-only fixed top-3 left-3 z-[100] rounded-lg px-3 py-2 text-sm font-medium shadow-md focus:not-sr-only focus-visible:ring-2 focus-visible:outline-none"
+      >
+        {t('skipToContent')}
+      </a>
+
       {!isLoading && isGuest && (
         <div className="bg-primary/10 border-primary/20 border-b px-4 py-2 text-center text-sm">
           <span className="text-muted-foreground">{tTier('guestBanner')}</span>
@@ -80,41 +102,29 @@ export function Header() {
               href="/"
               className="flex items-center gap-2 transition-opacity duration-200 hover:opacity-80"
             >
-              <Newspaper className="text-primary h-6 w-6" />
+              <Newspaper className="text-primary h-6 w-6" aria-hidden="true" />
               <span className="text-xl font-bold">{tCommon('appName')}</span>
             </Link>
 
-            <nav className="hidden items-center gap-6 md:flex">
-              <Link
-                href="/"
-                className="text-muted-foreground hover:text-primary text-sm font-medium transition-colors duration-200"
-              >
-                {t('home')}
-              </Link>
-              <Link
-                href="/stats"
-                className="text-muted-foreground hover:text-primary text-sm font-medium transition-colors duration-200"
-              >
-                {t('stats')}
-              </Link>
-              <Link
-                href="/settings"
-                className="text-muted-foreground hover:text-primary text-sm font-medium transition-colors duration-200"
-              >
-                {t('settings')}
-              </Link>
-              <Link
-                href="/features"
-                className="text-muted-foreground hover:text-primary text-sm font-medium transition-colors duration-200"
-              >
-                {t('features')}
-              </Link>
-              <Link
-                href="/about"
-                className="text-muted-foreground hover:text-primary text-sm font-medium transition-colors duration-200"
-              >
-                {t('about')}
-              </Link>
+            <nav aria-label={t('primaryNav')} className="hidden items-center gap-2 md:flex">
+              {navItems.map((item) => {
+                const active = isCurrentPath(item.href)
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200',
+                      active
+                        ? 'bg-primary/10 text-primary font-semibold'
+                        : 'text-muted-foreground hover:text-primary hover:bg-muted/50'
+                    )}
+                  >
+                    {item.label}
+                  </Link>
+                )
+              })}
             </nav>
           </div>
 
@@ -133,6 +143,32 @@ export function Header() {
 
             <ThemeToggle />
 
+            <div className="md:hidden">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={t('openMenu')}>
+                    <Menu className="h-5 w-5" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  {navItems.map((item) => {
+                    const active = isCurrentPath(item.href)
+                    return (
+                      <DropdownMenuItem key={item.href} asChild>
+                        <Link
+                          href={item.href}
+                          aria-current={active ? 'page' : undefined}
+                          className={cn('cursor-pointer', active && 'text-primary font-semibold')}
+                        >
+                          {item.label}
+                        </Link>
+                      </DropdownMenuItem>
+                    )
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
             {isLoading ? null : user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -149,12 +185,12 @@ export function Header() {
                         variant="default"
                         className="gap-1 bg-gradient-to-r from-amber-500 to-orange-500 text-white"
                       >
-                        <Sparkles className="h-3 w-3" />
+                        <Sparkles className="h-3 w-3" aria-hidden="true" />
                         Pro
                       </Badge>
                     ) : isMember ? (
                       <Badge variant="secondary" className="gap-1">
-                        <Crown className="h-3 w-3" />
+                        <Crown className="h-3 w-3" aria-hidden="true" />
                         {tTier('memberBadge')}
                       </Badge>
                     ) : null}
@@ -170,13 +206,13 @@ export function Header() {
                             variant="default"
                             className="h-5 gap-0.5 bg-gradient-to-r from-amber-500 to-orange-500 px-1.5 text-[10px] text-white"
                           >
-                            <Sparkles className="h-2.5 w-2.5" />
+                            <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
                             Pro
                           </Badge>
                         )}
                         {isMember && (
                           <Badge variant="secondary" className="h-5 gap-0.5 px-1.5 text-[10px]">
-                            <Crown className="h-2.5 w-2.5" />
+                            <Crown className="h-2.5 w-2.5" aria-hidden="true" />
                             {tTier('memberBadge')}
                           </Badge>
                         )}
@@ -195,9 +231,21 @@ export function Header() {
                       {t('stats')}
                     </Link>
                   </DropdownMenuItem>
+                  {isPro ? (
+                    <DropdownMenuItem asChild>
+                      <Link href="/rss" className="cursor-pointer">
+                        {t('rss')}
+                      </Link>
+                    </DropdownMenuItem>
+                  ) : null}
                   <DropdownMenuItem asChild>
                     <Link href="/features" className="cursor-pointer">
                       {t('features')}
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link href="/about" className="cursor-pointer">
+                      {t('about')}
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />

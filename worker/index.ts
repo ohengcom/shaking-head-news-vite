@@ -320,7 +320,7 @@ function isCrossSiteStateChange(request: Request): boolean {
   }
 
   const fetchSite = request.headers.get('sec-fetch-site')
-  if (fetchSite && !['same-origin', 'same-site', 'none'].includes(fetchSite)) {
+  if (fetchSite && fetchSite !== 'same-origin') {
     return true
   }
 
@@ -654,6 +654,20 @@ app.get('/api/rss/defaults', async (c) => {
 
 app.get('/api/rss', async (c) => {
   try {
+    const { isGuest, features } = await getUserTier()
+    if (isGuest) {
+      return c.json({ success: false, error: 'Unauthorized' }, 401)
+    }
+    if (!features.customRssEnabled) {
+      return c.json(
+        {
+          success: false,
+          error: 'Custom RSS requires a Pro subscription',
+        },
+        403
+      )
+    }
+
     return c.json({
       success: true,
       payload: await getRSSSources(),
@@ -666,14 +680,7 @@ app.get('/api/rss', async (c) => {
 
 app.post('/api/rss', async (c) => {
   try {
-    const payload = await parseJsonBody<{
-      name: string
-      url: string
-      description?: string
-      language: 'zh' | 'en'
-      enabled: boolean
-      tags: string[]
-    }>(c.req.raw)
+    const payload = await parseJsonBody<unknown>(c.req.raw)
 
     return c.json(
       {

@@ -39,7 +39,6 @@ vi.mock('@/lib/actions/rss', () => ({
 import { auth } from '@/lib/auth'
 import { getRSSSources } from '@/lib/actions/rss'
 
-// Mock global fetch
 const mockFetch = vi.fn()
 global.fetch = mockFetch as unknown as typeof fetch
 
@@ -56,7 +55,6 @@ function createXmlResponse(xml: string, init?: ResponseInit) {
 
 describe('News Actions', () => {
   beforeEach(() => {
-    // Module-level feed caches must not leak between tests.
     resetNewsCaches()
     vi.clearAllMocks()
     process.env.NEWS_API_BASE_URL = 'https://news.ravelloh.top'
@@ -67,8 +65,7 @@ describe('News Actions', () => {
   })
 
   describe('getNews', () => {
-    // These tests are skipped as they require integration testing.
-    it.skip('should fetch news successfully with default language', async () => {
+    it('should fetch news successfully with default language', async () => {
       const mockResponse = {
         date: '2026-01-01',
         content: mockNewsItems.map((item) => item.title),
@@ -81,11 +78,14 @@ describe('News Actions', () => {
 
       const result = await getNews('zh')
 
-      expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('latest.json?lang=zh'))
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('latest.json?lang=zh'),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      )
       expect(result.items).toHaveLength(mockNewsItems.length)
     })
 
-    it.skip('should fetch news from specific source', async () => {
+    it('should fetch news from specific source', async () => {
       const mockResponse = {
         date: '2026-01-01',
         content: mockNewsItems.map((item) => item.title),
@@ -98,35 +98,35 @@ describe('News Actions', () => {
 
       await getNews('en', 'everydaynews')
 
-      expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('everydaynews.json?lang=en'))
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('everydaynews.json?lang=en'),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      )
     })
 
-    it.skip('should retry on fetch failure', async () => {
-      mockFetch
-        .mockRejectedValueOnce(new Error('Network error'))
-        .mockRejectedValueOnce(new Error('Network error'))
-        .mockResolvedValueOnce({
-          ok: true,
-          json: async () => ({
-            date: '2026-01-01',
-            content: mockNewsItems.map((item) => item.title),
-          }),
-        })
+    it('should retry once on fetch failure', async () => {
+      mockFetch.mockRejectedValueOnce(new Error('Network error')).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          date: '2026-01-01',
+          content: mockNewsItems.map((item) => item.title),
+        }),
+      })
 
       const result = await getNews('zh')
 
-      expect(mockFetch).toHaveBeenCalledTimes(3)
+      expect(mockFetch).toHaveBeenCalledTimes(2)
       expect(result.items).toHaveLength(mockNewsItems.length)
     })
 
-    it.skip('should throw error after max retries', async () => {
+    it('should throw error after max retries', async () => {
       mockFetch.mockRejectedValue(new Error('Network error'))
 
       await expect(getNews('zh')).rejects.toThrow()
-      expect(mockFetch).toHaveBeenCalledTimes(4) // Initial + 3 retries
+      expect(mockFetch).toHaveBeenCalledTimes(2) // Initial + 1 retry
     })
 
-    it.skip('should throw error on non-ok response', async () => {
+    it('should throw error on non-ok response', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
         status: 404,
@@ -178,20 +178,16 @@ describe('News Actions', () => {
     })
 
     it('should fail on the first fetch error without retrying', async () => {
-      // RSS sources are fetched with a single attempt to keep /api/home
-      // inside the Workers free-tier subrequest budget.
       mockFetch.mockRejectedValueOnce(new Error('Network error'))
 
       await expect(getRSSNews('https://example.com/rss.xml')).rejects.toThrow()
       expect(mockFetch).toHaveBeenCalledTimes(1)
     })
 
-    it.skip('should throw error on non-ok response', async () => {
-      mockFetch.mockResolvedValue({
-        ok: false,
-        status: 404,
-        statusText: 'Not Found',
-      })
+    it('should throw error on non-ok response', async () => {
+      mockFetch.mockResolvedValue(
+        new Response('Not Found', { status: 404, statusText: 'Not Found' })
+      )
 
       await expect(getRSSNews('https://example.com/rss.xml')).rejects.toThrow()
     })
@@ -262,11 +258,9 @@ describe('News Actions', () => {
   })
 
   describe('getNews (home page)', () => {
-    // These tests that rely on getNews are skipped.
-    it.skip('should return default news when user is not authenticated', async () => {
+    it('should return default news when user is not authenticated', async () => {
       vi.mocked(auth).mockResolvedValue(null)
 
-      // Mock getNews response via fetch
       const mockResponse = {
         date: '2026-01-01',
         content: mockNewsItems.map((item) => item.title),
@@ -279,10 +273,13 @@ describe('News Actions', () => {
       const result = await getNews('zh')
 
       expect(result.items).toHaveLength(mockNewsItems.length)
-      expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('latest.json'))
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('latest.json'),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      )
     })
 
-    it.skip('should return default news when user has no RSS sources', async () => {
+    it('should return default news when user has no RSS sources', async () => {
       vi.mocked(auth).mockResolvedValue({ user: { id: 'user-1' } })
       vi.mocked(getRSSSources).mockResolvedValue([])
 
@@ -300,7 +297,7 @@ describe('News Actions', () => {
       expect(result.items).toHaveLength(mockNewsItems.length)
     })
 
-    it('should return RSS news when user has RSS sources', async () => {
+    it('should return RSS news with configured source name when user has RSS sources', async () => {
       vi.mocked(auth).mockResolvedValue({ user: { id: 'user-1' } })
       vi.mocked(getRSSSources).mockResolvedValue([
         {
@@ -331,7 +328,7 @@ describe('News Actions', () => {
 
       expect(result).toHaveLength(1)
       expect(result[0].title).toBe('RSS Item')
-      expect(result[0].source).toBe('https://rss1.com/feed')
+      expect(result[0].source).toBe('RSS 1')
     })
 
     it('should aggregate multiple RSS sources and sort by date', async () => {
@@ -419,7 +416,6 @@ describe('News Actions', () => {
 
       await getUserCustomNews()
 
-      // Capped at 10 fetches to stay within the free-tier subrequest budget.
       expect(mockFetch).toHaveBeenCalledTimes(10)
     })
   })

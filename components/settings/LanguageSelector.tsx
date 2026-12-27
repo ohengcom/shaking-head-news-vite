@@ -8,15 +8,17 @@ import {
 } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
 import { updateSettingsViaApi } from '@/lib/api/settings-client'
+import { invalidateSettingsCache, primeSettingsCache } from '@/lib/api/settings-cache'
 import { useToast } from '@/hooks/use-toast'
 import { useEffect, useState } from 'react'
 import { Globe } from 'lucide-react'
 
 interface LanguageSelectorProps {
   currentLanguage: 'zh' | 'en'
+  onLanguageChange?: (language: 'zh' | 'en') => void
 }
 
-export function LanguageSelector({ currentLanguage }: LanguageSelectorProps) {
+export function LanguageSelector({ currentLanguage, onLanguageChange }: LanguageSelectorProps) {
   const t = useTranslations('settings')
   const setAppLocale = useSetAppLocale()
   const { toast } = useToast()
@@ -41,7 +43,18 @@ export function LanguageSelector({ currentLanguage }: LanguageSelectorProps) {
         throw new Error(result?.error || 'Failed to update language')
       }
 
+      if (result.settings) {
+        primeSettingsCache({
+          success: true,
+          authenticated: Boolean(result.settings.userId),
+          settings: result.settings,
+        })
+      } else {
+        invalidateSettingsCache()
+      }
+
       setAppLocale(newLanguage)
+      onLanguageChange?.(newLanguage)
 
       toast({
         title: t('saveSuccess'),
@@ -54,7 +67,6 @@ export function LanguageSelector({ currentLanguage }: LanguageSelectorProps) {
         description: t('saveErrorDescription'),
         variant: 'destructive',
       })
-      // Revert on error
       setLanguage(currentLanguage)
     } finally {
       setIsPending(false)
@@ -64,12 +76,12 @@ export function LanguageSelector({ currentLanguage }: LanguageSelectorProps) {
   return (
     <div className="space-y-2">
       <Label htmlFor="language" className="flex items-center gap-2">
-        <Globe className="h-4 w-4" />
+        <Globe className="h-4 w-4" aria-hidden="true" />
         {t('language')}
       </Label>
       <Select
         value={language}
-        onValueChange={(value) => handleLanguageChange(value as 'zh' | 'en')}
+        onValueChange={(value) => void handleLanguageChange(value as 'zh' | 'en')}
         disabled={isPending}
       >
         <SelectTrigger id="language">

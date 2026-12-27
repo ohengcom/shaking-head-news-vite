@@ -5,6 +5,12 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
 import { checkHealthReminderViaApi } from '@/lib/api/stats-client'
+import {
+  getCachedSettings,
+  invalidateSettingsCache,
+  primeSettingsCache,
+} from '@/lib/api/settings-cache'
+import { updateSettingsViaApi } from '@/lib/api/settings-client'
 
 interface HealthReminderProps {
   dailyGoal: number
@@ -19,11 +25,6 @@ function getBrowserNotificationPermission(): NotificationPermission | 'default' 
   return Notification.permission
 }
 
-/**
- * 健康提醒组件
- * 需求: 8.3 - 连续2小时未运动时使用浏览器 Notification API 发送提醒
- * 需求: 8.4 - 达到每日目标时使用 Toast 显示鼓励消息
- */
 export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps) {
   const t = useTranslations('stats')
   const { toast } = useToast()
@@ -36,7 +37,28 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
   const goalAchieved = currentCount >= dailyGoal
   const lastGoalAchieved = useRef(goalAchieved)
 
-  // 检查是否达到目标
+  // Sync with saved user notification preference
+  useEffect(() => {
+    let cancelled = false
+
+    void (async () => {
+      const result = await getCachedSettings()
+      if (cancelled || !result?.success || !result.settings) {
+        return
+      }
+
+      const currentPermission = getBrowserNotificationPermission()
+      setPermission(currentPermission)
+      setNotificationsEnabled(
+        currentPermission === 'granted' && result.settings.notificationsEnabled !== false
+      )
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   useEffect(() => {
     if (goalAchieved && !lastGoalAchieved.current) {
       toast({
@@ -49,7 +71,6 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
     lastGoalAchieved.current = goalAchieved
   }, [currentCount, goalAchieved, t, toast])
 
-  // 发送通知
   const sendNotification = useCallback(() => {
     if (!notificationsEnabled || permission !== 'granted') return
     if (typeof window === 'undefined') return
@@ -57,8 +78,8 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
     try {
       const notification = new Notification(t('healthReminderTitle'), {
         body: t('healthReminderBody'),
-        icon: '/favicon.png',
-        badge: '/favicon.png',
+        icon: '/icons/ytkxw.png',
+        badge: '/icons/ytkxw.png',
         tag: 'health-reminder',
         requireInteraction: false,
         silent: false,
@@ -69,14 +90,12 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
         notification.close()
       }
 
-      // 10秒后自动关闭
       setTimeout(() => notification.close(), 10000)
     } catch (error) {
       console.error('Failed to send notification:', error)
     }
   }, [notificationsEnabled, permission, t])
 
-  // 定期检查是否需要发送健康提醒
   useEffect(() => {
     if (!notificationsEnabled) return
 
@@ -84,7 +103,6 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
       try {
         const { shouldRemind } = await checkHealthReminderViaApi()
 
-        // 需求 8.3: 连续2小时未运动时发送提醒
         if (shouldRemind) {
           sendNotification()
         }
@@ -93,15 +111,24 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
       }
     }
 
-    // 每30分钟检查一次
     const interval = setInterval(checkReminder, 30 * 60 * 1000)
-
-    // 不立即检查，等待第一个间隔
 
     return () => clearInterval(interval)
   }, [notificationsEnabled, sendNotification])
 
-  // 请求通知权限
+  const persistNotificationPreference = async (enabled: boolean) => {
+    const result = await updateSettingsViaApi({ notificationsEnabled: enabled })
+    if (result.success && result.settings) {
+      primeSettingsCache({
+        success: true,
+        authenticated: Boolean(result.settings.userId),
+        settings: result.settings,
+      })
+    } else {
+      invalidateSettingsCache()
+    }
+  }
+
   const requestNotificationPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       toast({
@@ -113,11 +140,13 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
     }
 
     try {
-      const permission = await Notification.requestPermission()
-      setPermission(permission)
-      setNotificationsEnabled(permission === 'granted')
+      const nextPermission = await Notification.requestPermission()
+      setPermission(nextPermission)
+      const enabled = nextPermission === 'granted'
+      setNotificationsEnabled(enabled)
 
-      if (permission === 'granted') {
+      if (enabled) {
+        void persistNotificationPreference(true)
         toast({
           title: t('notificationEnabled'),
           description: t('notificationEnabledMessage'),
@@ -134,9 +163,9 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
     }
   }
 
-  // 禁用通知
   const disableNotifications = () => {
     setNotificationsEnabled(false)
+    void persistNotificationPreference(false)
     toast({
       title: t('notificationDisabled'),
       description: t('notificationDisabledMessage'),
@@ -148,7 +177,7 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <span>{t('healthReminder')}</span>
-          {goalAchieved && <CheckCircle2 className="h-5 w-5 text-green-500" />}
+          {goalAchieved && <CheckCircle2 className="h-5 w-5 text-green-500" aria-hidden="true" />}
         </CardTitle>
         <CardDescription>{t('healthReminderDescription')}</CardDescription>
       </CardHeader>
@@ -167,12 +196,12 @@ export function HealthReminder({ dailyGoal, currentCount }: HealthReminderProps)
           <div>
             {!notificationsEnabled ? (
               <Button onClick={requestNotificationPermission} variant="outline" size="sm">
-                <Bell className="mr-2 h-4 w-4" />
+                <Bell className="mr-2 h-4 w-4" aria-hidden="true" />
                 {t('enableNotifications')}
               </Button>
             ) : (
               <Button onClick={disableNotifications} variant="outline" size="sm">
-                <BellOff className="mr-2 h-4 w-4" />
+                <BellOff className="mr-2 h-4 w-4" aria-hidden="true" />
                 {t('disableNotifications')}
               </Button>
             )}

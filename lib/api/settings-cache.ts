@@ -3,10 +3,9 @@ import { getSettingsViaApi, type SettingsApiResponse } from './settings-client'
 /**
  * Shared client-side cache for `/api/settings`.
  *
- * Header, Stats page and the ads loader each used to fetch the settings
- * document on mount, so a single page view could issue the same request three
- * times. This module collapses concurrent calls into one request and keeps the
- * result for a short window.
+ * Collapses concurrent calls (Header, CloudSettingsSync, StatsPage, AdsenseScript)
+ * into one request and keeps successful responses for a short window. Failed
+ * responses are never cached so transient errors can recover immediately.
  */
 const SETTINGS_CACHE_TTL_MS = 30 * 1000
 
@@ -19,6 +18,9 @@ export function invalidateSettingsCache(): void {
 }
 
 export function primeSettingsCache(value: SettingsApiResponse): void {
+  if (!value.success) {
+    return
+  }
   cached = { at: Date.now(), value }
 }
 
@@ -35,7 +37,9 @@ export async function getCachedSettings(
 
   const request = getSettingsViaApi()
     .then((value) => {
-      cached = { at: Date.now(), value }
+      if (value.success) {
+        cached = { at: Date.now(), value }
+      }
       return value
     })
     .finally(() => {

@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState, type ReactNode } from 'react'
+﻿import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { useTranslations } from '@/lib/i18n'
 import { AdBanner } from '@/components/ads/AdBanner'
@@ -8,13 +8,16 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useSession } from '@/lib/auth-client'
 import { getHomePersonalizationViaApi } from '@/lib/api/home-client'
+import { primeSettingsCache } from '@/lib/api/settings-cache'
 import { HOT_LIST_SOURCES } from '@/lib/constants/hot-list-sources'
+import { useToast } from '@/hooks/use-toast'
 import type { HomePersonalizationPayload } from '@/types/home'
 import type { NewsItem } from '@/types/news'
 
 interface HomePageContentProps {
   dailyNews: NewsItem[]
   aiNews: NewsItem[]
+  onRefreshPublicFeed?: () => Promise<boolean>
 }
 
 interface HomeShellProps {
@@ -24,9 +27,6 @@ interface HomeShellProps {
 }
 
 function HomeShell({ children, isPro, adsEnabled }: HomeShellProps) {
-  // Only mount the sidebar ad slots on wide viewports: they are `hidden` below
-  // xl, but the components still mounted, ran their retry timers and loaded
-  // the AdSense script for mobile visitors who never see them.
   const [isWideViewport, setIsWideViewport] = useState(false)
 
   useEffect(() => {
@@ -75,18 +75,39 @@ function HomeShell({ children, isPro, adsEnabled }: HomeShellProps) {
   )
 }
 
-export function HomePageContent({ dailyNews, aiNews }: HomePageContentProps) {
+export function HomePageContent({ dailyNews, aiNews, onRefreshPublicFeed }: HomePageContentProps) {
   const { status } = useSession()
   const t = useTranslations('home')
   const tNews = useTranslations('news')
   const tPage = useTranslations('page')
+  const { toast } = useToast()
   const [personalization, setPersonalization] = useState<HomePersonalizationPayload | null>(null)
   const [personalizationError, setPersonalizationError] = useState<string | null>(null)
+
+  const loadPersonalization = useCallback(async () => {
+    const result = await getHomePersonalizationViaApi()
+    if (result.success && result.payload) {
+      setPersonalization(result.payload)
+      setPersonalizationError(null)
+      primeSettingsCache({
+        success: true,
+        authenticated: Boolean(result.payload.settings.userId),
+        settings: result.payload.settings,
+      })
+      return true
+    }
+
+    setPersonalization(null)
+    setPersonalizationError(result.error || t('loadPersonalizationError'))
+    return false
+  }, [t])
 
   useEffect(() => {
     let isCancelled = false
 
     if (status !== 'authenticated') {
+      setPersonalization(null)
+      setPersonalizationError(null)
       return () => {
         isCancelled = true
       }
@@ -101,6 +122,11 @@ export function HomePageContent({ dailyNews, aiNews }: HomePageContentProps) {
       if (result.success && result.payload) {
         setPersonalization(result.payload)
         setPersonalizationError(null)
+        primeSettingsCache({
+          success: true,
+          authenticated: Boolean(result.payload.settings.userId),
+          settings: result.payload.settings,
+        })
       } else {
         setPersonalization(null)
         setPersonalizationError(result.error || t('loadPersonalizationError'))
@@ -112,14 +138,31 @@ export function HomePageContent({ dailyNews, aiNews }: HomePageContentProps) {
     }
   }, [status, t])
 
+  const handleRefreshAll = useCallback(async () => {
+    const [publicOk, personalOk] = await Promise.all([
+      onRefreshPublicFeed ? onRefreshPublicFeed() : Promise.resolve(true),
+      status === 'authenticated' ? loadPersonalization() : Promise.resolve(true),
+    ])
+
+    if (publicOk && personalOk) {
+      toast({
+        title: tNews('refreshSuccess'),
+        description: tNews('refreshSuccessDescription'),
+      })
+    }
+  }, [loadPersonalization, onRefreshPublicFeed, status, tNews, toast])
+
   const mergedNews = useMemo(() => [...dailyNews, ...aiNews], [dailyNews, aiNews])
 
   if (status !== 'authenticated') {
     return (
       <HomeShell isPro={false} adsEnabled={true}>
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
-          <p className="text-muted-foreground mt-2">{t('subtitle')}</p>
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
+            <p className="text-muted-foreground mt-2">{t('subtitle')}</p>
+          </div>
+          {onRefreshPublicFeed ? <RefreshButton onRefresh={handleRefreshAll} /> : null}
         </div>
 
         <div className="space-y-6">
@@ -182,7 +225,7 @@ export function HomePageContent({ dailyNews, aiNews }: HomePageContentProps) {
 
         {personalizationError && (
           <Alert variant="destructive" className="mb-6">
-            <AlertCircle className="h-4 w-4" />
+            <AlertCircle className="h-4 w-4" aria-hidden="true" />
             <AlertTitle>{tNews('error')}</AlertTitle>
             <AlertDescription>{personalizationError}</AlertDescription>
           </Alert>
@@ -192,13 +235,13 @@ export function HomePageContent({ dailyNews, aiNews }: HomePageContentProps) {
           <TabsContent value="custom" className="min-h-[500px] space-y-4">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-xl font-bold">{tPage('myCustomFeed')}</h2>
-              <RefreshButton />
+              <RefreshButton onRefresh={handleRefreshAll} />
             </div>
             {customNews.length > 0 ? (
               <NewsList news={customNews} showLoginCTA={false} />
             ) : (
               <Alert>
-                <AlertCircle className="h-4 w-4" />
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
                 <AlertTitle>{tPage('noCustomFeeds')}</AlertTitle>
                 <AlertDescription>{tPage('noCustomFeedsDescription')}</AlertDescription>
               </Alert>
@@ -209,7 +252,7 @@ export function HomePageContent({ dailyNews, aiNews }: HomePageContentProps) {
         <TabsContent value="daily" className="min-h-[500px] space-y-4">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl font-bold">{tNews('daily')}</h2>
-            <RefreshButton />
+            <RefreshButton onRefresh={handleRefreshAll} />
           </div>
           <NewsList news={dailyNews} showLoginCTA={false} />
         </TabsContent>
@@ -217,7 +260,7 @@ export function HomePageContent({ dailyNews, aiNews }: HomePageContentProps) {
         <TabsContent value="ai" className="min-h-[500px] space-y-4">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-xl font-bold">{tPage('itNewsAi')}</h2>
-            <RefreshButton />
+            <RefreshButton onRefresh={handleRefreshAll} />
           </div>
           <NewsList news={aiNews} showLoginCTA={false} />
         </TabsContent>
@@ -230,7 +273,7 @@ export function HomePageContent({ dailyNews, aiNews }: HomePageContentProps) {
             <TabsContent key={id} value={id} className="min-h-[500px] space-y-4">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-xl font-bold">{source?.name}</h2>
-                <RefreshButton />
+                <RefreshButton onRefresh={handleRefreshAll} />
               </div>
               <NewsList news={news} showLoginCTA={false} />
             </TabsContent>

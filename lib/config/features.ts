@@ -64,7 +64,7 @@ export const MEMBER_FEATURES: FeatureConfig = {
   rotationAngleAdjustable: true,
   fontSizeAdjustable: true,
   layoutModeSelectable: true,
-  customRssEnabled: true,
+  customRssEnabled: false,
   opmlImportExportEnabled: false,
   adsDisableable: false,
   statsPreviewEnabled: true,

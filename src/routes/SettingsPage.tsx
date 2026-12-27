@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { SettingsPanel } from '@/components/settings/SettingsPanel'
-import { getSettingsViaApi } from '@/lib/api/settings-client'
+import { getCachedSettings } from '@/lib/api/settings-cache'
 import type { UserSettings } from '@/types/settings'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useTranslations } from '@/lib/i18n'
@@ -16,14 +16,14 @@ export function SettingsPage() {
     let cancelled = false
 
     void (async () => {
-      const result = await getSettingsViaApi()
+      const result = await getCachedSettings()
 
       if (cancelled) {
         return
       }
 
-      if (!result.success || !result.settings) {
-        setError(result.error || t('loadError'))
+      if (!result?.success || !result.settings) {
+        setError(result?.error || t('loadError'))
         return
       }
 

@@ -7,6 +7,29 @@ Release versions use the date-based `YYYY.M.D` format.
 
 ## [Unreleased]
 
+## [2026.12.26] - 2026-12-26
+
+### Added
+
+- **Per-User SQLite Durable Objects (`UserCoordination`)**: Refactored coordination storage to colocate each user's settings, custom RSS sources, daily statistics, and per-user rate limits inside a single `user:<encodedUserId>` SQLite Durable Object, with batched `readMany` queries for 30-day statistics summaries and a bounded 16-shard pool for ephemeral Better Auth tokens.
+- **Worker Runtime DO Tests**: Added `tests/worker/user-coordination.worker.test.ts` validating exact string round-trips, multi-step counters, rate limiting, batched SQLite reads, and one-time legacy KV imports inside `workerd`.
+- **Responsive Mobile Navigation & Accessibility**: Added a mobile header navigation menu, skip-to-content link, `aria-current="page"` navigation states, accessible table headers/captions in feature comparisons, `#terms` and `#privacy` sections on `/about`, and a modal confirmation dialog for RSS source deletion.
+
+### Fixed
+
+- **Durable Object Serialization & Rate Limiting**: Fixed double-JSON stringification in `UserCoordination` `set`/`get`/`increment`/`rateLimit` that previously corrupted OAuth state lookups and produced `NaN` counters on consecutive rate-limit checks, and guarded lazy KV imports against concurrent RPC writes.
+- **Pro Entitlement Consistency**: Switched `hasProSubscription()` to read through `readUserDoc()` instead of eventual-consistent KV, eliminating `403` mismatches immediately after toggling Pro.
+- **Free Plan Quota Protection**: Removed steady-state KV mirror writes on every document update (preserving the 1,000 writes/day KV Free plan limit), added `kv_imports` tracking to eliminate repeated KV misses, and disabled guest rotation telemetry requests.
+- **Rotation Telemetry Queue & bfcache**: Capped single-step and batch rotation durations below the 3,600s server limit to prevent retry queue deadlocks, and replaced `beforeunload` beacons with `fetchLater()` / `visibilitychange` `keepalive` delivery.
+- **Home Refresh & Client Settings Cache**: Connected `RefreshButton` on the home feed directly to `/api/feed/home?refresh=1` without full page reloads, wired `settings-cache` invalidation/priming across settings and language updates, fixed `ThemeToggle` on dark system themes, and fixed negative-UTC date label shifts in `StatsChart`.
+- **SSRF & Input Hardening**: Enforced `assertSafeExternalUrl` during OPML imports, added runtime Zod input validation on `POST /api/rss`, expanded IPv4/IPv6 reserved range checks and redirect-limit enforcement in `safeFetch`, required verified email claims before cross-provider account linking, and rejected `Sec-Fetch-Site: same-site` cross-subdomain state mutations.
+
+### Changed
+
+- **Pro-Only Custom RSS**: Scoped custom RSS management and home custom feed tabs exclusively to the Pro tier across backend APIs (`403 Forbidden`), feature flags, and UI prompts, while preserving user-configured feed names on aggregated items.
+- **Dependencies & UI Primitives**: Upgraded Vite 8.4, Wrangler 4.177, Vitest 5.1, `@cloudflare/vitest-plugin` 1.13, `@cloudflare/vite-plugin` 1.72, Better Auth 1.7.32, Hono 4.13.28, Framer Motion 15, Radix UI primitives, Tailwind CSS 4.3.5, and ESLint 10.17 (0 `npm audit` vulnerabilities), and modernized all `components/ui/*` primitives to React 19 direct `ref` props and `data-slot` attributes.
+- **Deployment Workflow**: Updated `deploy-cloudflare-workers.yml` to sync all configured Worker runtime variables and secrets atomically via `wrangler secret bulk`.
+
 ## [2026.10.27] - 2026-10-27
 
 ### Added

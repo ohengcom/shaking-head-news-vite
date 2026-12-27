@@ -11,6 +11,7 @@ import { getCurrentEnv } from '@/lib/server/request-context'
  */
 export interface CoordinationStubLike {
   read(key: string): Promise<{ value: unknown; version: number }>
+  readMany(keys: string[]): Promise<Record<string, unknown>>
   write(
     key: string,
     expectedVersion: number,
@@ -30,6 +31,45 @@ export interface CoordinationStubLike {
 }
 
 const MAX_UPDATE_ATTEMPTS = 5
+const SHARED_SHARD_COUNT = 16
+
+const USER_DOC_KEY_PATTERN = /^user:(.+):(settings|rss-sources)$/
+const USER_STATS_KEY_PATTERN = /^user:(.+):stats:\d{4}-\d{2}-\d{2}$/
+const USER_ACTION_RL_KEY_PATTERN = /^rate-limit-action:user:(.+):action:[^:]+$/
+const USER_RL_KEY_PATTERN = /^rate-limit-user:user:(.+)$/
+
+function fnv1aHash(input: string): number {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return hash >>> 0
+}
+
+/**
+ * Deterministically map a storage or rate-limit key to its Durable Object name:
+ * - Every per-user document and rate-limit key colocates inside `user:<encodedUserId>`,
+ *   avoiding collision across emails with dots/pluses and collapsing multi-day
+ *   stats reads into a single DO RPC call.
+ * - Ephemeral non-user keys (such as Better Auth OAuth state and session tokens)
+ *   hash into a fixed pool of 16 shards so random tokens never spawn unbounded
+ *   orphan SQLite Durable Objects on the Workers Free plan.
+ */
+export function resolveObjectNameForKey(key: string): string {
+  const userId =
+    USER_DOC_KEY_PATTERN.exec(key)?.[1] ??
+    USER_STATS_KEY_PATTERN.exec(key)?.[1] ??
+    USER_ACTION_RL_KEY_PATTERN.exec(key)?.[1] ??
+    USER_RL_KEY_PATTERN.exec(key)?.[1]
+
+  if (userId) {
+    return `user:${encodeURIComponent(userId).slice(0, 512)}`
+  }
+
+  const shardIndex = fnv1aHash(key) % SHARED_SHARD_COUNT
+  return `shared-shard-${String(shardIndex).padStart(2, '0')}`
+}
 
 function getNamespace(): DurableObjectNamespace | null {
   return (getCurrentEnv()?.USER_COORDINATION as unknown as DurableObjectNamespace) ?? null
@@ -41,10 +81,6 @@ function getStub(name: string): CoordinationStubLike | null {
   return namespace.getByName(name) as unknown as CoordinationStubLike
 }
 
-function sanitizeObjectName(value: string): string {
-  return value.replace(/[^a-zA-Z0-9:_-]/g, '_').slice(0, 256) || 'default'
-}
-
 export function hasCoordination(): boolean {
   return getNamespace() !== null
 }
@@ -52,9 +88,37 @@ export function hasCoordination(): boolean {
 export async function coordinatedRead(
   key: string
 ): Promise<{ value: unknown; version: number } | null> {
-  const stub = getStub(sanitizeObjectName(key))
+  const stub = getStub(resolveObjectNameForKey(key))
   if (!stub) return null
   return stub.read(key)
+}
+
+export async function coordinatedReadMany(keys: string[]): Promise<Record<string, unknown> | null> {
+  if (!hasCoordination()) return null
+  if (keys.length === 0) return {}
+
+  const keysByObjectName = new Map<string, string[]>()
+  for (const key of keys) {
+    const objectName = resolveObjectNameForKey(key)
+    const bucket = keysByObjectName.get(objectName)
+    if (bucket) {
+      bucket.push(key)
+    } else {
+      keysByObjectName.set(objectName, [key])
+    }
+  }
+
+  const merged: Record<string, unknown> = {}
+  await Promise.all(
+    Array.from(keysByObjectName.entries()).map(async ([objectName, shardKeys]) => {
+      const stub = getStub(objectName)
+      if (!stub) return
+      const shardResult = await stub.readMany(shardKeys)
+      Object.assign(merged, shardResult)
+    })
+  )
+
+  return merged
 }
 
 export async function coordinatedWrite(
@@ -63,7 +127,7 @@ export async function coordinatedWrite(
   value: unknown,
   expirationSeconds?: number
 ): Promise<{ written: boolean; version: number } | null> {
-  const stub = getStub(sanitizeObjectName(key))
+  const stub = getStub(resolveObjectNameForKey(key))
   if (!stub) return null
   return stub.write(key, expectedVersion, value, expirationSeconds)
 }
@@ -81,7 +145,7 @@ export async function coordinatedUpdate<T>(
   updater: (current: T | null) => T | null,
   options?: { expirationSeconds?: number; attempts?: number }
 ): Promise<CoordinatedUpdateResult<T>> {
-  const stub = getStub(sanitizeObjectName(key))
+  const stub = getStub(resolveObjectNameForKey(key))
   if (!stub) return { supported: false, updated: false, value: null }
 
   const attempts = options?.attempts ?? MAX_UPDATE_ATTEMPTS
@@ -103,37 +167,37 @@ export async function coordinatedRateLimit(
   limit: number,
   window: number
 ): Promise<{ success: boolean; remaining: number; reset: number } | null> {
-  const stub = getStub(sanitizeObjectName(identifier))
+  const stub = getStub(resolveObjectNameForKey(identifier))
   if (!stub) return null
   return stub.rateLimit(identifier, limit, window)
 }
 
 export function createCoordinatedAuthStorage(prefix: string) {
-  const nameFor = (key: string) => sanitizeObjectName(`${prefix}${key}`)
+  const stubFor = (key: string) => getStub(resolveObjectNameForKey(`${prefix}${key}`))
 
   return {
     get: async (key: string) => {
-      const stub = getStub(nameFor(key))
+      const stub = stubFor(key)
       if (!stub) return null
       return stub.get(`${prefix}${key}`)
     },
     set: async (key: string, value: string, ttl?: number) => {
-      const stub = getStub(nameFor(key))
+      const stub = stubFor(key)
       if (!stub) throw new Error('USER_COORDINATION is not available')
       await stub.set(`${prefix}${key}`, value, ttl)
     },
     delete: async (key: string) => {
-      const stub = getStub(nameFor(key))
+      const stub = stubFor(key)
       if (!stub) throw new Error('USER_COORDINATION is not available')
       await stub.delete(`${prefix}${key}`)
     },
     getAndDelete: async (key: string) => {
-      const stub = getStub(nameFor(key))
+      const stub = stubFor(key)
       if (!stub) return null
       return stub.getAndDelete(`${prefix}${key}`)
     },
     increment: async (key: string, ttl: number) => {
-      const stub = getStub(nameFor(key))
+      const stub = stubFor(key)
       if (!stub) throw new Error('USER_COORDINATION is not available')
       return stub.increment(`${prefix}${key}`, ttl)
     },

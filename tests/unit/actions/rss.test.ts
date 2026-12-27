@@ -44,7 +44,17 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/lib/utils/error-handler', () => ({
   logError: vi.fn(),
   validateOrThrow: vi.fn((_schema, data) => data),
+  APIError: class APIError extends Error {
+    constructor(
+      message: string,
+      public statusCode = 500,
+      public code?: string
+    ) {
+      super(message)
+    }
+  },
   AuthError: class AuthError extends Error {},
+  ForbiddenError: class ForbiddenError extends Error {},
   NotFoundError: class NotFoundError extends Error {},
   ValidationError: class ValidationError extends Error {},
   RateLimitError: class RateLimitError extends Error {},
@@ -536,6 +546,77 @@ describe('RSS Actions', () => {
 
       expect(result).toEqual({ imported: 1, skipped: 1 })
       expect(vi.mocked(setStorageItem).mock.calls[0]?.[1]).toHaveLength(1)
+    })
+
+    it('should skip private and relative URLs during OPML import instead of crashing', async () => {
+      vi.mocked(auth).mockResolvedValue({
+        user: { id: 'test-user-id', name: 'Test User', email: 'test@example.com' },
+        expires: new Date().toISOString(),
+      })
+      vi.mocked(getStorageItemStrict).mockResolvedValue([])
+      vi.mocked(setStorageItem).mockResolvedValue(undefined)
+
+      const result = await importOPML(`<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <body>
+    <outline type="rss" xmlUrl="/relative/feed.xml" />
+    <outline text="Loopback" type="rss" xmlUrl="http://127.0.0.1/rss.xml" />
+    <outline text="Public" type="rss" xmlUrl="https://example.com/rss.xml" />
+  </body>
+</opml>`)
+
+      expect(result).toEqual({ imported: 1, skipped: 0 })
+      expect(vi.mocked(setStorageItem).mock.calls[0]?.[1]).toEqual([
+        expect.objectContaining({
+          name: 'Public',
+          url: 'https://example.com/rss.xml',
+        }),
+      ])
+    })
+
+    it('should reject custom RSS mutations for non-Pro members', async () => {
+      vi.mocked(auth).mockResolvedValue({
+        user: { id: 'test-user-id', name: 'Test User', email: 'test@example.com' },
+        expires: new Date().toISOString(),
+      })
+      vi.mocked(getUserTier).mockResolvedValue({
+        tier: 'member',
+        features: {
+          rotationModeSelectable: true,
+          rotationIntervalAdjustable: true,
+          rotationAngleAdjustable: true,
+          fontSizeAdjustable: true,
+          layoutModeSelectable: true,
+          customRssEnabled: false,
+          opmlImportExportEnabled: false,
+          adsDisableable: false,
+          statsPreviewEnabled: true,
+          statsFullEnabled: false,
+          healthRemindersEnabled: false,
+          exerciseGoalsEnabled: false,
+          keyboardShortcutsEnabled: false,
+          cloudSyncEnabled: true,
+        },
+        isGuest: false,
+        isMember: true,
+        isPro: false,
+        user: { id: 'test-user-id', name: 'Test User', email: 'test@example.com' },
+        hasFeature: vi.fn(() => false),
+      })
+
+      await expect(getRSSSources()).resolves.toEqual([])
+      await expect(
+        addRSSSource({
+          name: 'Blocked',
+          url: 'https://example.com/rss.xml',
+          language: 'zh',
+          enabled: true,
+          tags: [],
+        })
+      ).rejects.toThrow(/Pro subscription/)
+      await expect(importOPML('<opml version="2.0"><body /></opml>')).rejects.toThrow(
+        /Pro subscription/
+      )
     })
   })
 })

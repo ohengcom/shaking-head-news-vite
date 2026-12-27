@@ -4,6 +4,7 @@ import { Footer } from '@/components/layout/footer'
 import { Header } from '@/components/layout/header'
 import { RotationQuickBar } from '@/components/rotation/RotationQuickBar'
 import { TiltWrapper } from '@/components/rotation/TiltWrapper'
+import { useSession } from '@/lib/auth-client'
 import { HomePage } from '@/src/routes/HomePage'
 import { RequireAuth } from '@/src/routes/RequireAuth'
 import { AppProviders } from '@/src/providers/AppProviders'
@@ -27,11 +28,17 @@ function RouteFallback() {
 }
 
 function AppShell() {
+  const { status } = useSession()
+
   return (
-    <TiltWrapper>
+    <TiltWrapper telemetryEnabled={status === 'authenticated'}>
       <div className="relative flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,_rgba(16,185,129,0.12),_transparent_34%),linear-gradient(180deg,_rgba(59,130,246,0.05),_transparent_32%),hsl(var(--background))]">
         <Header />
-        <main className="flex-1 px-4 pt-6 pb-10 md:px-6">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 px-4 pt-6 pb-10 outline-none md:px-6"
+        >
           <Outlet />
         </main>
         <Footer />
@@ -51,14 +58,12 @@ export function App() {
 
 function AppErrorBoundary() {
   const error = useRouteError()
-  // Internal error text (component names, stack hints) is only useful while
-  // developing; production users get the generic message.
   const message =
     import.meta.env.DEV && error instanceof Error ? error.message : 'Something went wrong.'
 
   return (
     <AppProviders>
-      <TiltWrapper>
+      <TiltWrapper telemetryEnabled={false}>
         <div className="bg-background text-foreground flex min-h-screen items-center justify-center px-4">
           <div className="border-border bg-card max-w-lg rounded-lg border p-6 text-center shadow-sm">
             <p className="text-muted-foreground text-sm">Application error</p>

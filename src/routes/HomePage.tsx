@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { HomePageContent } from '@/components/home/HomePageContent'
 import { NewsListSkeleton } from '@/components/news/NewsListSkeleton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { getHomeFeedViaApi, getInitialHomeFeed } from '@/lib/api/content-client'
 import type { NewsItem } from '@/types/news'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useAppLocale, useTranslations } from '@/lib/i18n'
+import { useToast } from '@/hooks/use-toast'
 
 export function HomePage() {
   const locale = useAppLocale()
@@ -19,16 +21,18 @@ export function HomePage() {
   const [isLoading, setIsLoading] = useState(() => !initialFeed?.payload)
   const t = useTranslations('home')
   const tCommon = useTranslations('common')
+  const tNews = useTranslations('news')
+  const { toast } = useToast()
 
   useDocumentTitle(t('title'))
 
   useEffect(() => {
     let cancelled = false
-    const initialFeed = getInitialHomeFeed(locale)
+    const snapshot = getInitialHomeFeed(locale)
 
-    if (initialFeed?.payload) {
-      setDailyNews(initialFeed.payload.dailyNews)
-      setAiNews(initialFeed.payload.aiNews)
+    if (snapshot?.payload) {
+      setDailyNews(snapshot.payload.dailyNews)
+      setAiNews(snapshot.payload.aiNews)
       setError(null)
       setIsLoading(false)
       return () => {
@@ -61,6 +65,23 @@ export function HomePage() {
     }
   }, [locale, t])
 
+  const handleRefreshHomeFeed = useCallback(async () => {
+    const result = await getHomeFeedViaApi(locale, { refresh: true })
+    if (!result.success || !result.payload) {
+      toast({
+        title: tNews('refreshError'),
+        description: result.error || t('loadErrorDescription'),
+        variant: 'destructive',
+      })
+      return false
+    }
+
+    setDailyNews(result.payload.dailyNews)
+    setAiNews(result.payload.aiNews)
+    setError(null)
+    return true
+  }, [locale, t, tNews, toast])
+
   if (isLoading) {
     return (
       <div className="container mx-auto max-w-4xl py-8">
@@ -82,13 +103,29 @@ export function HomePage() {
           <p className="text-muted-foreground mt-2">{t('subtitle')}</p>
         </div>
         <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
+          <AlertCircle className="h-4 w-4" aria-hidden="true" />
           <AlertTitle>{tCommon('error')}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-4">
+            <span>{error}</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleRefreshHomeFeed()}
+            >
+              {tCommon('retry')}
+            </Button>
+          </AlertDescription>
         </Alert>
       </div>
     )
   }
 
-  return <HomePageContent dailyNews={dailyNews} aiNews={aiNews} />
+  return (
+    <HomePageContent
+      dailyNews={dailyNews}
+      aiNews={aiNews}
+      onRefreshPublicFeed={handleRefreshHomeFeed}
+    />
+  )
 }

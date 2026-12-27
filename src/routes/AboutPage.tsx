@@ -4,7 +4,7 @@ import { useDocumentTitle } from '@/src/hooks/use-document-title'
 function FeatureCard({ title, description }: { title: string; description: string }) {
   return (
     <div className="bg-card text-card-foreground rounded-lg border p-6 shadow-sm">
-      <h3 className="mb-2 text-xl font-semibold">{title}</h3>
+      <h2 className="mb-2 text-xl font-semibold">{title}</h2>
       <p className="text-muted-foreground text-sm">{description}</p>
     </div>
   )
@@ -66,13 +66,29 @@ export function AboutPage() {
               <span className="bg-primary/10 rounded-full px-3 py-1 text-sm">
                 Cloudflare Workers
               </span>
+              <span className="bg-primary/10 rounded-full px-3 py-1 text-sm">
+                Durable Objects (SQLite) + KV
+              </span>
               <span className="bg-primary/10 rounded-full px-3 py-1 text-sm">React 19</span>
-              <span className="bg-primary/10 rounded-full px-3 py-1 text-sm">TypeScript 5.9</span>
+              <span className="bg-primary/10 rounded-full px-3 py-1 text-sm">TypeScript 6</span>
               <span className="bg-primary/10 rounded-full px-3 py-1 text-sm">Tailwind CSS 4</span>
               <span className="bg-primary/10 rounded-full px-3 py-1 text-sm">Better Auth</span>
-              <span className="bg-primary/10 rounded-full px-3 py-1 text-sm">Cloudflare KV</span>
             </div>
           </div>
+
+          <section id="terms" className="border-t pt-6">
+            <h2 className="mb-2 text-xl font-semibold">{tAbout('termsTitle')}</h2>
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              {tAbout('termsDescription')}
+            </p>
+          </section>
+
+          <section id="privacy" className="border-t pt-6">
+            <h2 className="mb-2 text-xl font-semibold">{tAbout('privacyTitle')}</h2>
+            <p className="text-muted-foreground text-sm leading-relaxed">
+              {tAbout('privacyDescription')}
+            </p>
+          </section>
 
           <div className="border-t pt-6 text-center">
             <p className="text-muted-foreground text-sm">{tAbout('license')}</p>

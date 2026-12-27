@@ -9,7 +9,7 @@ rotation.
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 [![Runtime](https://img.shields.io/badge/runtime-Cloudflare%20Workers-f38020)](https://workers.cloudflare.com/)
 [![Frontend](https://img.shields.io/badge/frontend-Vite%20%2B%20React-646cff)](https://vite.dev/)
-[![Version](https://img.shields.io/badge/version-2026.10.27-2563eb)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2026.12.26-2563eb)](CHANGELOG.md)
 
 [Live Demo](https://sn.oheng.com) · [Self-host](#self-host-in-5-minutes) ·
 [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
@@ -24,7 +24,7 @@ low-friction posture break:
 - the reading area tilts or rotates gently at configurable intervals
 - daily brief, IT news, hot lists, and custom RSS feeds live in one place
 - OPML import/export makes it practical for self-hosted personal feeds
-- settings, RSS sources, and reading stats can be stored in Cloudflare KV
+- settings, RSS sources, and reading stats live in per-user SQLite Durable Objects (with Cloudflare KV fallback/import)
 
 It is not a medical or treatment tool. The product language is intentionally scoped to
 posture breaks, gentle movement prompts, and reducing long stretches of fixed-position
@@ -35,8 +35,7 @@ reading.
 - Daily brief and IT news aggregation
 - Cached home feed data can be inlined into the initial Cloudflare HTML response for faster first paint
 - High-fidelity skeleton placeholder loading before feed data is hydrated
-- Custom RSS sources for signed-in users with SSRF protection against internal/reserved networks
-- OPML import/export in the self-hosted Pro preview mode
+- Custom RSS sources and OPML import/export in the self-hosted Pro preview mode, with SSRF protection against internal/reserved networks
 - Floating rotation quick bar with one-click pause, angle leveling, and `Space` keyboard shortcut
 - Configurable rotation mode, interval, visible minimum angle, font size, and layout density
 - Reading activity stats and reminder prompts
@@ -56,7 +55,7 @@ or remove the gated features.
 - Frontend: Vite 8, React 19, React Router 7 Data Router
 - Edge API: Cloudflare Workers + Hono
 - Auth: Better Auth
-- Storage: Cloudflare KV
+- Storage: Cloudflare Durable Objects (SQLite) + Cloudflare KV
 - State: Zustand
 - UI: Tailwind CSS 4, Radix UI, Framer Motion (LazyMotion), lucide-react
 - Validation: Zod

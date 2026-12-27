@@ -314,7 +314,7 @@ export async function getUserCustomNews(): Promise<NewsItem[]> {
       if (result.status === 'fulfilled') {
         const itemsWithSource = result.value.slice(0, MAX_ITEMS_PER_RSS_FEED).map((item) => ({
           ...item,
-          source: item.source || enabledSources[index].name,
+          source: enabledSources[index].name || item.source,
         }))
         allItems.push(...itemsWithSource)
       } else {
@@ -415,6 +415,18 @@ function parseRSSFeed(xml: string, sourceUrl: string): NewsItem[] {
           isoDate = new Date().toISOString()
         }
 
+        let safeImageUrl: string | undefined
+        if (typeof imageUrl === 'string' && imageUrl.trim()) {
+          try {
+            const parsedImg = new URL(imageUrl.trim())
+            if (parsedImg.protocol === 'http:' || parsedImg.protocol === 'https:') {
+              safeImageUrl = parsedImg.toString()
+            }
+          } catch {
+            safeImageUrl = undefined
+          }
+        }
+
         const newsItem = validateOrThrow(NewsItemSchema, {
           id: typeof guid === 'object' ? guid['#text'] || `${sourceUrl}-${index}` : guid,
           title: typeof title === 'object' ? title['#text'] || 'Untitled' : title.trim(),
@@ -422,7 +434,7 @@ function parseRSSFeed(xml: string, sourceUrl: string): NewsItem[] {
           url: typeof url === 'string' ? url.trim() : '',
           source: sourceUrl,
           publishedAt: isoDate,
-          imageUrl: imageUrl || undefined,
+          imageUrl: safeImageUrl,
         })
 
         newsItems.push(newsItem)

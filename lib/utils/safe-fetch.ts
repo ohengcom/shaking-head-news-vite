@@ -8,7 +8,7 @@
  * be detected here; this fetch-time guard is the last line of defense.
  */
 
-const MAX_REDIRECT_HOPS = 2
+const MAX_REDIRECT_HOPS = 3
 const ALLOWED_PORTS = new Set(['', '80', '443'])
 
 export class UnsafeUrlError extends Error {
@@ -42,7 +42,7 @@ function parseIPv4(hostname: string): number[] | null {
 }
 
 function isPrivateIPv4(octets: number[]): boolean {
-  const [a = 0, b = 0] = octets
+  const [a = 0, b = 0, c = 0] = octets
 
   return (
     a === 0 || // 0.0.0.0/8 "this network"
@@ -52,16 +52,31 @@ function isPrivateIPv4(octets: number[]): boolean {
     (a === 169 && b === 254) || // 169.254.0.0/16 link-local (cloud metadata)
     (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12 private
     (a === 192 && b === 168) || // 192.168.0.0/16 private
-    (a === 192 && b === 0 && octets[2] === 0) || // 192.0.0.0/24 + 192.0.2.0/24
+    (a === 192 && b === 0 && (c === 0 || c === 2)) || // 192.0.0.0/24 + 192.0.2.0/24 (TEST-NET-1)
     (a === 198 && (b === 18 || b === 19)) || // 198.18.0.0/15 benchmarking
+    (a === 198 && b === 51 && c === 100) || // 198.51.100.0/24 (TEST-NET-2)
+    (a === 203 && b === 0 && c === 113) || // 203.0.113.0/24 (TEST-NET-3)
     a >= 224 // multicast + reserved
   )
 }
 
 function expandIPv6(hostname: string): number[] | null {
-  const raw = hostname.toLowerCase()
+  let raw = hostname.toLowerCase()
   if (!raw.includes(':')) {
     return null
+  }
+
+  // Normalize optional embedded dotted-quad IPv4 tail (e.g. ::127.0.0.1 or ::ffff:127.0.0.1).
+  const lastColon = raw.lastIndexOf(':')
+  const tail = raw.slice(lastColon + 1)
+  if (tail.includes('.')) {
+    const ipv4 = parseIPv4(tail)
+    if (!ipv4) {
+      return null
+    }
+    const hi = ((ipv4[0] << 8) | ipv4[1]).toString(16)
+    const lo = ((ipv4[2] << 8) | ipv4[3]).toString(16)
+    raw = `${raw.slice(0, lastColon + 1)}${hi}:${lo}`
   }
 
   const halves = raw.split('::')
@@ -107,6 +122,10 @@ function expandIPv6(hostname: string): number[] | null {
   return groups.length === 8 ? groups : null
 }
 
+function extractEmbeddedIPv4(highGroup: number, lowGroup: number): number[] {
+  return [(highGroup >> 8) & 0xff, highGroup & 0xff, (lowGroup >> 8) & 0xff, lowGroup & 0xff]
+}
+
 function isPrivateIPv6(groups: number[]): boolean {
   const first = groups[0] ?? 0
   const second = groups[1] ?? 0
@@ -118,6 +137,41 @@ function isPrivateIPv6(groups: number[]): boolean {
 
   // Loopback (::1)
   if (groups.slice(0, 7).every((group) => group === 0) && groups[7] === 1) {
+    return true
+  }
+
+  // IPv4-compatible (::/96, deprecated RFC 4291)
+  if (groups.slice(0, 6).every((group) => group === 0)) {
+    return isPrivateIPv4(extractEmbeddedIPv4(groups[6] ?? 0, groups[7] ?? 0))
+  }
+
+  // IPv4-mapped (::ffff:0:0/96)
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+    return isPrivateIPv4(extractEmbeddedIPv4(groups[6] ?? 0, groups[7] ?? 0))
+  }
+
+  // IPv4-translated SIIT (::ffff:0:0:0/96)
+  if (groups.slice(0, 4).every((group) => group === 0) && groups[4] === 0xffff && groups[5] === 0) {
+    return isPrivateIPv4(extractEmbeddedIPv4(groups[6] ?? 0, groups[7] ?? 0))
+  }
+
+  // NAT64 well-known prefix (64:ff9b::/96)
+  if (first === 0x64 && second === 0xff9b && groups.slice(2, 6).every((group) => group === 0)) {
+    return isPrivateIPv4(extractEmbeddedIPv4(groups[6] ?? 0, groups[7] ?? 0))
+  }
+
+  // 6to4 (2002::/16) — embeds an IPv4 address in groups[1..2]
+  if (first === 0x2002) {
+    return isPrivateIPv4(extractEmbeddedIPv4(second, groups[2] ?? 0))
+  }
+
+  // Discard-only (100::/64, RFC 6666)
+  if (first === 0x0100 && groups.slice(1, 4).every((group) => group === 0)) {
+    return true
+  }
+
+  // Documentation (2001:db8::/32, RFC 3849)
+  if (first === 0x2001 && second === 0x0db8) {
     return true
   }
 
@@ -134,26 +188,6 @@ function isPrivateIPv6(groups: number[]): boolean {
   // Multicast (ff00::/8)
   if ((first & 0xff00) === 0xff00) {
     return true
-  }
-
-  // IPv4-mapped (::ffff:0:0/96) — validate the embedded IPv4 address.
-  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
-    return isPrivateIPv4([
-      (groups[6] ?? 0) >> 8,
-      (groups[6] ?? 0) & 0xff,
-      (groups[7] ?? 0) >> 8,
-      (groups[7] ?? 0) & 0xff,
-    ])
-  }
-
-  // NAT64 (64:ff9b::/96) — the payload is an IPv4 address; validate it.
-  if (first === 0x64 && second === 0xff9b && groups.slice(2, 6).every((group) => group === 0)) {
-    return isPrivateIPv4([
-      (groups[6] ?? 0) >> 8,
-      (groups[6] ?? 0) & 0xff,
-      (groups[7] ?? 0) >> 8,
-      (groups[7] ?? 0) & 0xff,
-    ])
   }
 
   return false
@@ -228,8 +262,14 @@ export async function safeFetch(rawUrl: string, init?: RequestInit): Promise<Res
 
     const location = response.headers.get('location')
     const isRedirect = response.status >= 300 && response.status < 400 && location !== null
-    if (!isRedirect || hop === MAX_REDIRECT_HOPS) {
+    if (!isRedirect) {
       return response
+    }
+
+    await response.body?.cancel().catch(() => undefined)
+
+    if (hop === MAX_REDIRECT_HOPS) {
+      throw new UnsafeUrlError(`Too many redirects: ${rawUrl}`)
     }
 
     currentUrl = assertSafeExternalUrl(new URL(location, currentUrl).toString()).toString()

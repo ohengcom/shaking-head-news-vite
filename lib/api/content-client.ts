@@ -26,15 +26,23 @@ export function getInitialHomeFeed(locale: HomeFeedLocale): HomeFeedResponse | n
   return snapshot.data
 }
 
-export async function getHomeFeedViaApi(locale: HomeFeedLocale): Promise<HomeFeedResponse> {
+export async function getHomeFeedViaApi(
+  locale: HomeFeedLocale,
+  options: { refresh?: boolean } = {}
+): Promise<HomeFeedResponse> {
   try {
-    const response = await fetch(`/api/feed/home?locale=${locale}`, {
+    const refreshParam = options.refresh ? '&refresh=1' : ''
+    const response = await fetch(`/api/feed/home?locale=${locale}${refreshParam}`, {
       method: 'GET',
       credentials: 'same-origin',
+      ...(options.refresh ? { cache: 'no-store' } : {}),
     })
 
     const result = (await response.json()) as HomeFeedResponse
     if (result && typeof result.success === 'boolean') {
+      if (typeof window !== 'undefined' && result.success && result.payload) {
+        window.__HOME_FEED__ = { locale, data: result }
+      }
       return result
     }
 
