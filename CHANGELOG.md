@@ -7,6 +7,20 @@ Release versions use the date-based `YYYY.M.D` format.
 
 ## [Unreleased]
 
+## [2026.12.27] - 2026-12-27
+
+### Added
+
+- **Self-Hosted `sixty-s-api` Worker & Service Binding**: Added a zero-dependency private Cloudflare Worker (`workers/sixty-s-api/`) adapted from the MIT-licensed `vikiboss/60s` upstream fetchers and bound it to `shaking-head-news-vite` via Cloudflare Service Binding (`SIXTY_S_API`), eliminating dependency on the rate-limited/challenged `60s.viki.moe` public demo host while staying inside the Cloudflare Workers Free plan.
+- **Configurable Upstream Override (`HOT_LIST_API_BASE_URL`)**: Added `lib/api/sixty-s-client.ts` so self-hosters running an external 60s API instance (v3 or legacy v2) can override the upstream base URL without modifying code.
+- **Hot-List Unit Tests & Worker Service-Binding Fixtures**: Added `tests/unit/lib/hot-list.test.ts` and wired deterministic `SIXTY_S_API` fixtures into `vitest.worker.config.ts`.
+
+### Changed
+
+- **Hot-List & AI News v3 Client Upgrade**: Upgraded `lib/api/hot-list.ts` and `lib/api/daily-news.ts` to `/v3` endpoints (`zhihu`, `douyin`, `weibo`, `bili`, `baidu/hot`, `toutiao`, `history`, `quark`, `it-news`, `ai-news`, `60s`) with backward-compatible `/v2` envelope parsing, non-empty cache guards, and forced refresh propagation (`?refresh=1`).
+- **Preset Channels Refresh**: Replaced the upstream-retired Xiaohongshu (`rednote`) hot-list source with live IT Home (`it-news` / IT之家) and fixed `SettingsPanel` enabled source counting and keyboard reordering when legacy/hidden source IDs exist.
+- **Documentation & Version Alignment**: Bumped package and documentation versions to `2026.12.27`, updated `docs/TESTING.md`, `docs/SETUP.md`, `docs/CURRENT_TEST_PLAN.md`, `docs/ARCHITECTURE.md`, `docs/DEPLOYMENT.md`, and `docs/CLOUDFLARE_DEPLOYMENT.md`, and marked `docs/CLOUDFLARE_AUDIT_REMEDIATION.md` as a historical `2026-10-27` archive.
+
 ## [2026.12.26] - 2026-12-26
 
 ### Added

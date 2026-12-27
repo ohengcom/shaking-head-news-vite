@@ -30,6 +30,7 @@ openssl rand -hex 32
 
 ```env
 NEWS_API_BASE_URL=https://news.ravelloh.top
+HOT_LIST_API_BASE_URL=
 
 VITE_ADSENSE_CLIENT_ID=
 VITE_ADSENSE_SLOT_SIDEBAR=
@@ -72,12 +73,18 @@ If not authenticated:
 npx wrangler login
 ```
 
-## Cloudflare KV
+## Cloudflare Storage & Service Binding
 
-Persistent settings, stats, auth helper data, and RSS state use the `APP_SETTINGS_KV`
-binding configured in `wrangler.jsonc`.
+Persistent user settings, reading stats, rate limits, and Pro custom RSS sources live in
+per-user SQLite Durable Objects (`USER_COORDINATION`). Legacy keys in `APP_SETTINGS_KV`
+are imported lazily at most once per key and kept as a local fallback.
 
-Create production and preview namespaces:
+Preset hot lists and AI/IT news are served through the private `sixty-s-api` Worker bound
+via the `SIXTY_S_API` Service Binding (`workers/sixty-s-api/wrangler.jsonc`), which Vite
+also boots automatically as an auxiliary Worker during `npm run dev`. If you run an
+external 60s API instance instead, set `HOT_LIST_API_BASE_URL` (supports `/v3` and `/v2`).
+
+Create production and preview KV namespaces:
 
 ```bash
 npx wrangler kv namespace create APP_SETTINGS_KV

@@ -1,8 +1,11 @@
 ﻿import type { HomePersonalizationResponse } from '@/types/home'
 
-export async function getHomePersonalizationViaApi(): Promise<HomePersonalizationResponse> {
+export async function getHomePersonalizationViaApi(
+  options: { refresh?: boolean } = {}
+): Promise<HomePersonalizationResponse> {
   try {
-    const response = await fetch('/api/home', {
+    const query = options.refresh ? '?refresh=1' : ''
+    const response = await fetch(`/api/home${query}`, {
       method: 'GET',
       credentials: 'same-origin',
       cache: 'no-store',

@@ -1,4 +1,5 @@
 import { getRuntimeMode, isNonProductionRuntime } from '@/lib/config/runtime-env'
+import { fetchSixtyS, resolveSixtySTarget } from '@/lib/api/sixty-s-client'
 import { logError } from '@/lib/utils/error-handler'
 
 export interface DailyNewsItem {
@@ -22,13 +23,6 @@ export interface AiNewsItem {
   date: string
 }
 
-interface VikiResponse<T> {
-  code: number
-  message: string
-  data: T
-}
-
-const BASE_URL = 'https://60s.viki.moe/v2'
 const UPSTREAM_FETCH_TIMEOUT_MS = 8 * 1000
 const suppressedDailyNewsWarnings = new Set<string>()
 
@@ -40,6 +34,14 @@ class DailyNewsUpstreamError extends Error {
     super(message)
     this.name = 'DailyNewsUpstreamError'
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : ''
 }
 
 function getUrlHostname(url: string): string | null {
@@ -110,19 +112,85 @@ function logOptionalUpstreamFailure(
   )
 }
 
+function parseDailyNewsPayload(json: unknown): DailyNewsItem | null {
+  if (!isRecord(json)) {
+    return null
+  }
+
+  const payload = isRecord(json.data) ? json.data : json
+  if (!Array.isArray(payload.news)) {
+    return null
+  }
+
+  const news = payload.news
+    .map((entry) => {
+      if (typeof entry === 'string') return entry
+      if (isRecord(entry) && typeof entry.title === 'string') return entry.title
+      return ''
+    })
+    .filter(Boolean)
+
+  return {
+    news,
+    tip: asString(payload.tip),
+    date: asString(payload.date),
+    lunar_date: asString(payload.lunar_date || payload.lunarDate),
+    image: asString(payload.image),
+    cover: asString(payload.cover),
+    link: asString(payload.link || payload.url),
+    updated: asString(payload.updated),
+    day_of_week: asString(payload.day_of_week || payload.dayOfWeek),
+  }
+}
+
+function parseAiNewsPayload(json: unknown): AiNewsItem[] | null {
+  if (!isRecord(json)) {
+    return null
+  }
+
+  const payload = isRecord(json.data) ? json.data : json
+  const rawList = Array.isArray(payload.news)
+    ? payload.news
+    : Array.isArray(json.news)
+      ? json.news
+      : null
+
+  if (!rawList) {
+    return null
+  }
+
+  const defaultDate = asString(payload.date)
+
+  return rawList
+    .map((entry): AiNewsItem | null => {
+      if (!isRecord(entry)) return null
+      const title = asString(entry.title).trim()
+      if (!title) return null
+
+      return {
+        title,
+        description: asString(entry.description || entry.detail).trim(),
+        pic: asString(entry.pic || entry.cover).trim(),
+        link: asString(entry.url || entry.link).trim(),
+        source: asString(entry.source).trim() || 'AI News',
+        date: asString(entry.date).trim() || defaultDate,
+      }
+    })
+    .filter((item): item is AiNewsItem => item !== null)
+}
+
 export async function fetchDailyNews(): Promise<DailyNewsItem | null> {
-  const url = `${BASE_URL}/60s?encoding=json`
+  const { url } = resolveSixtySTarget('60s')
 
   try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(UPSTREAM_FETCH_TIMEOUT_MS),
+    const { response: res } = await fetchSixtyS('60s', {
+      timeoutMs: UPSTREAM_FETCH_TIMEOUT_MS,
     })
     if (!res.ok) {
       throw new DailyNewsUpstreamError('Failed to fetch daily news', res.status)
     }
 
-    const json: VikiResponse<DailyNewsItem> = await res.json()
-    return json.data
+    return parseDailyNewsPayload(await res.json())
   } catch (error) {
     logOptionalUpstreamFailure(error, {
       action: 'fetchDailyNews',
@@ -133,19 +201,21 @@ export async function fetchDailyNews(): Promise<DailyNewsItem | null> {
   }
 }
 
-export async function fetchAiNews(): Promise<AiNewsItem[] | null> {
-  const url = `${BASE_URL}/ai-news`
+export async function fetchAiNews(
+  options: { refresh?: boolean } = {}
+): Promise<AiNewsItem[] | null> {
+  const { url } = resolveSixtySTarget('ai-news', options.refresh)
 
   try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(UPSTREAM_FETCH_TIMEOUT_MS),
+    const { response: res } = await fetchSixtyS('ai-news', {
+      timeoutMs: UPSTREAM_FETCH_TIMEOUT_MS,
+      refresh: options.refresh,
     })
     if (!res.ok) {
       throw new DailyNewsUpstreamError('Failed to fetch AI news', res.status)
     }
 
-    const json: VikiResponse<{ date: string; news: AiNewsItem[] }> = await res.json()
-    return json.data.news
+    return parseAiNewsPayload(await res.json())
   } catch (error) {
     logOptionalUpstreamFailure(error, {
       action: 'fetchAiNews',

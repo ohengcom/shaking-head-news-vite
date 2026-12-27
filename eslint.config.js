@@ -47,6 +47,7 @@ export default [
       'playwright-report/**',
       'public/**',
       'test-results/**',
+      '.wrangler/**',
       '*.config.js',
     ],
   },

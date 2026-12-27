@@ -516,9 +516,9 @@ export async function getRSSNews(rssUrl: string): Promise<NewsItem[]> {
 /**
  * Get AI News as standard NewsItem[]
  */
-export async function getAiNewsItems(): Promise<NewsItem[]> {
+export async function getAiNewsItems(options: { refresh?: boolean } = {}): Promise<NewsItem[]> {
   try {
-    const aiNews = await fetchAiNews()
+    const aiNews = await fetchAiNews(options)
     if (!aiNews) return []
 
     return aiNews.map((item, index) => ({
@@ -528,7 +528,7 @@ export async function getAiNewsItems(): Promise<NewsItem[]> {
       url: item.link,
       source: `AI News (${item.source})`,
       publishedAt: item.date || new Date().toISOString(),
-      imageUrl: item.pic,
+      imageUrl: item.pic || undefined,
     }))
   } catch (error) {
     console.error('Error adapting AI news:', error)
@@ -539,19 +539,31 @@ export async function getAiNewsItems(): Promise<NewsItem[]> {
 /**
  * Get Hot List News as standard NewsItem[]
  */
-export async function getHotListNews(sourceId: string, sourceName: string): Promise<NewsItem[]> {
+export async function getHotListNews(
+  sourceId: string,
+  sourceName: string,
+  options: { refresh?: boolean } = {}
+): Promise<NewsItem[]> {
   try {
-    const items = await getHotList(sourceId)
+    const items = await getHotList(sourceId, options)
     if (!items) return []
 
-    return items.map((item, index) => ({
-      id: `hot-${sourceId}-${index}`,
-      title: item.title,
-      description: item.hot ? `热度: ${item.hot}` : undefined,
-      url: item.url,
-      source: sourceName,
-      publishedAt: new Date().toISOString(),
-    }))
+    return items.map((item, index) => {
+      const heatLabel = item.hot ? `热度: ${item.hot}` : ''
+      const description =
+        item.description && heatLabel
+          ? `${heatLabel} · ${item.description}`
+          : item.description || heatLabel || undefined
+
+      return {
+        id: `hot-${sourceId}-${index}`,
+        title: item.title,
+        description,
+        url: item.url,
+        source: sourceName,
+        publishedAt: new Date().toISOString(),
+      }
+    })
   } catch (error) {
     console.error(`Error adapting Hot List news for ${sourceId}:`, error)
     return []

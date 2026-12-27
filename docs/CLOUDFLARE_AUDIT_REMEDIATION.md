@@ -1,4 +1,6 @@
-# Cloudflare 审查问题与彻底修复计划
+# Cloudflare 审查问题与彻底修复计划（历史归档）
+
+> **归档说明**：本文档记录 `2026-10-27` 审计轮次的修复快照。后续 `2026.12.26` 与 `2026.12.27` 版本已完成每用户 SQLite Durable Object 分片重构、移除稳态 KV 镜像写、自定义 RSS 仅 Pro 开放、Vitest 5 与依赖全量升级，以及自托管私有 `sixty-s-api` Service Binding 接入；最新变更请以 [CHANGELOG.md](../CHANGELOG.md) 为准。
 
 日期：2026-10-27  
 范围：Worker 架构、配置、依赖、UI、组件、安全、性能、可维护性、测试与部署。

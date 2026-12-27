@@ -84,23 +84,26 @@ export function HomePageContent({ dailyNews, aiNews, onRefreshPublicFeed }: Home
   const [personalization, setPersonalization] = useState<HomePersonalizationPayload | null>(null)
   const [personalizationError, setPersonalizationError] = useState<string | null>(null)
 
-  const loadPersonalization = useCallback(async () => {
-    const result = await getHomePersonalizationViaApi()
-    if (result.success && result.payload) {
-      setPersonalization(result.payload)
-      setPersonalizationError(null)
-      primeSettingsCache({
-        success: true,
-        authenticated: Boolean(result.payload.settings.userId),
-        settings: result.payload.settings,
-      })
-      return true
-    }
+  const loadPersonalization = useCallback(
+    async (options: { refresh?: boolean } = {}) => {
+      const result = await getHomePersonalizationViaApi(options)
+      if (result.success && result.payload) {
+        setPersonalization(result.payload)
+        setPersonalizationError(null)
+        primeSettingsCache({
+          success: true,
+          authenticated: Boolean(result.payload.settings.userId),
+          settings: result.payload.settings,
+        })
+        return true
+      }
 
-    setPersonalization(null)
-    setPersonalizationError(result.error || t('loadPersonalizationError'))
-    return false
-  }, [t])
+      setPersonalization(null)
+      setPersonalizationError(result.error || t('loadPersonalizationError'))
+      return false
+    },
+    [t]
+  )
 
   useEffect(() => {
     let isCancelled = false
@@ -141,7 +144,7 @@ export function HomePageContent({ dailyNews, aiNews, onRefreshPublicFeed }: Home
   const handleRefreshAll = useCallback(async () => {
     const [publicOk, personalOk] = await Promise.all([
       onRefreshPublicFeed ? onRefreshPublicFeed() : Promise.resolve(true),
-      status === 'authenticated' ? loadPersonalization() : Promise.resolve(true),
+      status === 'authenticated' ? loadPersonalization({ refresh: true }) : Promise.resolve(true),
     ])
 
     if (publicOk && personalOk) {

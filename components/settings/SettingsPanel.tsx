@@ -125,16 +125,22 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
    * way to change the order before.
    */
   const moveNewsSource = (index: number, delta: number) => {
-    const current = settings.newsSources || []
+    const visibleSources = (settings.newsSources || []).filter((id) =>
+      HOT_LIST_SOURCES.some((source) => source.id === id)
+    )
     const target = index + delta
-    if (target < 0 || target >= current.length) {
+    if (target < 0 || target >= visibleSources.length) {
       return
     }
 
-    const next = [...current]
-    const [moved] = next.splice(index, 1)
-    next.splice(target, 0, moved)
-    updateSetting('newsSources', next)
+    const nextVisible = [...visibleSources]
+    const [moved] = nextVisible.splice(index, 1)
+    nextVisible.splice(target, 0, moved)
+
+    const preservedPrefix = (settings.newsSources || []).includes('everydaynews')
+      ? ['everydaynews']
+      : []
+    updateSetting('newsSources', [...preservedPrefix, ...nextVisible])
   }
 
   const updateSetting = <K extends keyof UserSettings>(key: K, value: UserSettings[K]) => {
@@ -316,10 +322,13 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
     }
   }
 
+  const enabledHotSources = (settings.newsSources || []).filter((id) =>
+    HOT_LIST_SOURCES.some((source) => source.id === id)
+  )
   const availableSourceCount = HOT_LIST_SOURCES.filter(
-    (source) => !settings.newsSources?.includes(source.id)
+    (source) => !enabledHotSources.includes(source.id)
   ).length
-  const enabledSourceCount = settings.newsSources?.length || 0
+  const enabledSourceCount = enabledHotSources.length
 
   // Native HTML5 drag-and-drop reorder, mirroring the RSS source list. Keeps
   // framer-motion imports on the lazy `m` components only.
@@ -593,7 +602,7 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
                 <div className="bg-card min-h-[300px] rounded-lg border p-2">
                   <div className="space-y-2">
                     <AnimatePresence initial={false}>
-                      {(settings.newsSources || []).map((sourceId, sourceIndex) => {
+                      {enabledHotSources.map((sourceId, sourceIndex) => {
                         const source = HOT_LIST_SOURCES.find((item) => item.id === sourceId)
                         if (!source) {
                           return null
@@ -638,7 +647,7 @@ export function SettingsPanel({ initialSettings }: SettingsPanelProps) {
                                 size="icon"
                                 className="text-muted-foreground h-6 w-6"
                                 aria-label={`${t('moveDown')}: ${source.name}`}
-                                disabled={sourceIndex === (settings.newsSources || []).length - 1}
+                                disabled={sourceIndex === enabledHotSources.length - 1}
                                 onClick={(event) => {
                                   event.stopPropagation()
                                   moveNewsSource(sourceIndex, 1)

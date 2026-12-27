@@ -48,5 +48,10 @@ export default defineConfig({
       '@': rootDir,
     },
   },
-  plugins: [react(), cloudflare()],
+  plugins: [
+    react(),
+    cloudflare({
+      auxiliaryWorkers: [{ configPath: './workers/sixty-s-api/wrangler.jsonc' }],
+    }),
+  ],
 })

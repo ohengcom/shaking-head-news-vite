@@ -53,4 +53,35 @@ describe('daily news upstream logging', () => {
       action: 'fetchAiNews',
     })
   })
+
+  it('parses v3 direct AI news responses with url fields', async () => {
+    mockFetch.mockResolvedValue(
+      Response.json({
+        date: '2026-12-27',
+        news: [
+          {
+            title: 'v3 AI Headline',
+            description: 'Summary',
+            url: 'https://ai-bot.cn/news/1',
+            source: 'AI-Bot',
+            date: '2026-12-27',
+          },
+        ],
+      })
+    )
+
+    const { fetchAiNews } = await import('@/lib/api/daily-news')
+    const items = await fetchAiNews()
+
+    expect(items).toEqual([
+      {
+        title: 'v3 AI Headline',
+        description: 'Summary',
+        pic: '',
+        link: 'https://ai-bot.cn/news/1',
+        source: 'AI-Bot',
+        date: '2026-12-27',
+      },
+    ])
+  })
 })

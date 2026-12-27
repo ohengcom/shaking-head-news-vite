@@ -9,7 +9,7 @@ rotation.
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 [![Runtime](https://img.shields.io/badge/runtime-Cloudflare%20Workers-f38020)](https://workers.cloudflare.com/)
 [![Frontend](https://img.shields.io/badge/frontend-Vite%20%2B%20React-646cff)](https://vite.dev/)
-[![Version](https://img.shields.io/badge/version-2026.12.26-2563eb)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2026.12.27-2563eb)](CHANGELOG.md)
 
 [Live Demo](https://sn.oheng.com) · [Self-host](#self-host-in-5-minutes) ·
 [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
@@ -125,6 +125,7 @@ For OAuth providers, add the relevant IDs to `.env.local` and store private valu
 - `src/app/App.tsx`: SPA shell and React Router Data Router route config
 - `src/styles/globals.css`: shared styles
 - `worker/index.ts`: Cloudflare Worker routes, home HTML feed snapshot injection, and API cache handling
+- `workers/sixty-s-api/`: private self-hosted 60s / hot-list aggregator Worker bound via Cloudflare Service Binding (`SIXTY_S_API`)
 - `components/`: shared UI and feature components
 - `lib/actions/`: Worker-side business logic
 - `lib/api/*-client.ts`: browser fetch wrappers for Worker APIs

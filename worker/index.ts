@@ -195,10 +195,13 @@ function getDefaultCache(): Cache {
   return (caches as CloudflareCacheStorage).default
 }
 
-async function buildHomeFeedResponse(locale: 'zh' | 'en'): Promise<HomeFeedResponse> {
+async function buildHomeFeedResponse(
+  locale: 'zh' | 'en',
+  options: { refresh?: boolean } = {}
+): Promise<HomeFeedResponse> {
   const [dailyNewsResult, aiNewsResult] = await Promise.allSettled([
     getNews(locale),
-    getAiNewsItems(),
+    getAiNewsItems({ refresh: options.refresh }),
   ])
 
   const dailyNews = dailyNewsResult.status === 'fulfilled' ? dailyNewsResult.value.items : []
@@ -223,7 +226,14 @@ async function buildHomeFeedResponse(locale: 'zh' | 'en'): Promise<HomeFeedRespo
   }
 }
 
-async function getHomeFeedResponse(locale: 'zh' | 'en'): Promise<HomeFeedResponse> {
+async function getHomeFeedResponse(
+  locale: 'zh' | 'en',
+  options: { refresh?: boolean } = {}
+): Promise<HomeFeedResponse> {
+  if (options.refresh) {
+    return buildHomeFeedResponse(locale, options)
+  }
+
   const existing = homeFeedInFlight.get(locale)
   if (existing) {
     return existing
@@ -439,7 +449,7 @@ app.get('/api/feed/home', async (c) => {
       return cachedResponse
     }
 
-    const data = await getHomeFeedResponse(locale)
+    const data = await getHomeFeedResponse(locale, { refresh: forceRefresh })
     if (!data.success || data.degraded) {
       return Response.json(data, {
         headers: {
@@ -479,12 +489,13 @@ app.get('/api/home', async (c) => {
       )
     )
 
+    const forceRefresh = c.req.query('refresh') === '1'
     const { features } = await getUserTier()
     const [customNews, ...dynamicSourcesData] = await Promise.all([
       features.customRssEnabled ? getUserCustomNews().catch(() => []) : Promise.resolve([]),
       ...enabledSourceIds.map((id) => {
         const sourceName = HOT_LIST_SOURCES.find((source) => source.id === id)?.name || id
-        return getHotListNews(id, sourceName).catch(() => [])
+        return getHotListNews(id, sourceName, { refresh: forceRefresh }).catch(() => [])
       }),
     ])
 

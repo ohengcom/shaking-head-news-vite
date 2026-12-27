@@ -37,6 +37,7 @@
     "tests/**/*.tsx",
     "types/**/*.ts",
     "worker/**/*.ts",
+    "workers/**/*.ts",
     "config/**/*.ts",
     "playwright.config.ts",
     "vite.config.ts",

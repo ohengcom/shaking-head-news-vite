@@ -35,6 +35,7 @@ jobs:
       AUTH_MICROSOFT_ENTRA_ID_SECRET: ${{ secrets.AUTH_MICROSOFT_ENTRA_ID_SECRET }}
       AUTH_MICROSOFT_ENTRA_ID_TENANT_ID: ${{ secrets.AUTH_MICROSOFT_ENTRA_ID_TENANT_ID }}
       NEWS_API_BASE_URL: ${{ secrets.NEWS_API_BASE_URL }}
+      HOT_LIST_API_BASE_URL: ${{ secrets.HOT_LIST_API_BASE_URL }}
       VITE_LOG_LEVEL: ${{ secrets.VITE_LOG_LEVEL }}
       VITE_ADSENSE_CLIENT_ID: ${{ secrets.VITE_ADSENSE_CLIENT_ID }}
       VITE_ADSENSE_SLOT_SIDEBAR: ${{ secrets.VITE_ADSENSE_SLOT_SIDEBAR }}
@@ -109,6 +110,10 @@ jobs:
         run: |
           set -euo pipefail
 
+          # Deploy the self-hosted private 60s / hot-list aggregator Worker first so
+          # the main Worker's `SIXTY_S_API` Service Binding resolves on deploy.
+          npx wrangler deploy -c workers/sixty-s-api/wrangler.jsonc
+
           # Apply pending Durable Object SQLite migrations and deploy built Worker + static assets.
           npx wrangler deploy
 
@@ -129,6 +134,7 @@ jobs:
             'AUTH_MICROSOFT_ENTRA_ID_SECRET',
             'AUTH_MICROSOFT_ENTRA_ID_TENANT_ID',
             'NEWS_API_BASE_URL',
+            'HOT_LIST_API_BASE_URL',
           ]
 
           const payload = {}

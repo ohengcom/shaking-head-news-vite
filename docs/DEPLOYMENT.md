@@ -19,6 +19,7 @@ npm run types:worker
 ## Current Cloudflare Topology
 
 - Worker entry: `worker/index.ts`
+- Auxiliary hot-list Worker: `workers/sixty-s-api/index.ts` (private `workers_dev: false`, bound via `SIXTY_S_API`)
 - Static assets: `dist/client`
 - SPA fallback: enabled in `wrangler.jsonc`
 - Worker-first routes: `/`, `/api/*`, and `/ads.txt`
@@ -37,5 +38,6 @@ npm run types:worker
 
 ```bash
 npm run build
+npx wrangler deploy -c workers/sixty-s-api/wrangler.jsonc --dry-run
 npx wrangler deploy --dry-run
 ```

@@ -32,9 +32,10 @@ npm run test:e2e
 
 ## Expectations
 
-- Unit tests run under Vitest against the active Vite + Worker runtime.
-- Worker tests run under `@cloudflare/vitest-pool-workers` with the real Wrangler config
-  (`npm run test:workers`, also included in `npm run check` and CI).
+- Unit tests run under Vitest 5 against the active Vite + Worker runtime.
+- Worker tests run under `@cloudflare/vitest-plugin` with the real Wrangler config
+  and deterministic `SIXTY_S_API` Service Binding fixtures (`npm run test:workers`,
+  also included in `npm run check` and CI).
 - DOM unit tests run in jsdom with explicit in-memory `localStorage` and `sessionStorage` mocks.
 - Vitest cache is stored under `C:/temp/shaking-head-news-vite/` for local Windows runs; other
   platforms use the default cache location.
