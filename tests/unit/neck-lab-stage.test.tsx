@@ -40,10 +40,13 @@ describe('NeckLabStage UI', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders idle editorial brief preview and hides reading text immediately upon starting prep', () => {
+  it('renders idle editorial brief preview, zero-camera footer, and hides reading text upon starting prep', () => {
     renderStage()
 
     expect(screen.getByText('测试标题一')).toBeInTheDocument()
+    expect(screen.getByTestId('lab-footer')).toBeInTheDocument()
+    expect(screen.getByTestId('btn-privacy-shield')).toBeInTheDocument()
+
     const startBtn = screen.getByTestId('btn-start-routine')
     fireEvent.click(startBtn)
 
@@ -52,13 +55,18 @@ describe('NeckLabStage UI', () => {
     expect(stageCard).toHaveAttribute('data-tilt-deg', '0')
   })
 
-  it('opens settings dialog and toggles between scientific and classic tilt mode', () => {
+  it('opens settings dialog with ±45° side tilt default and opens zero-camera privacy dialog', () => {
     renderStage()
 
     fireEvent.click(screen.getByTestId('btn-open-settings'))
     const classicBtn = screen.getByTestId('mode-classic-tilt')
-    fireEvent.click(classicBtn)
+    expect(classicBtn.textContent).toContain('±45°')
 
-    expect(classicBtn.textContent).toContain('15°')
+    fireEvent.click(screen.getByTestId('mode-scientific'))
+    fireEvent.click(classicBtn)
+    expect(classicBtn.textContent).toContain('±45°')
+
+    fireEvent.click(screen.getByTestId('btn-privacy-shield'))
+    expect(screen.getByTestId('privacy-dialog')).toBeInTheDocument()
   })
 })

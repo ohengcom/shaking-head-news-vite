@@ -7,6 +7,19 @@ Release versions use the date-based `YYYY.M.D` format.
 
 ## [Unreleased]
 
+## [2026.12.31] - 2026-12-31 (Desktop Neck Lab v2.1 · Voice, Animations, ±45° Tilt & Zero-Camera Footer)
+
+### Added
+
+- **Bilingual Web Speech Voice Guidance (`src/lib/voice-guidance.ts`)**: Calm, zero-asset zh/en spoken coaching with natural/neural voice ranking, body-sensation wording, Settings sample test button, header/footer voice toggles, and rAF speech-end clock gating (never cuts off mid-sentence, bounded by safety deadlines).
+- **Biomechanical Form Animation Players**: Synchronized SVG animation players for Stage 2 (`ChinTuckDemoPlayer`, side-profile horizontal retraction with ear-shoulder plumb line & eye-level rail) and Stage 3 / swappable Stage 4 (`ScapularRetractionDemoPlayer`, posterior view inward-downward glide & posture check).
+- **Full-Width Editorial Footer & Zero-Camera Privacy Verification Dialog**: Dedicated `lab-footer` bar with prominent `Zero Camera` privacy shield and verifiable `Permissions-Policy: camera=(), microphone=(), geolocation=()` / `CSP: frame-ancestors 'none'` dialog.
+
+### Changed
+
+- **±45° 4-Item Side-Tilt Default & 190s Pacing**: Updated default reading mode to `classic_tilt` at `±45°` (adjustable `10°–45°`, 4-item compact tilted card, zero-clip rotated bounding-box geometry up to `45°`, static snap with zero CSS rotation transition while reading text is visible), bumped preferences key to `shn_cf_lab_prefs_v3`, and aligned routine pacing to `190s`.
+- **Self-Hosted Variable Fonts & Paper Typography**: Switched from `@fontsource/manrope` to `@fontsource-variable/noto-sans`, `@fontsource-variable/noto-sans-sc`, and `@fontsource/ibm-plex-mono` with layered warm paper elevation tokens (`shn-paper-canvas`, `shn-editorial-sheet`, `shn-num`, `shn-trim-text`, `shn-kbd`) and `text-scale: scale`.
+
 ## [2026.12.30] - 2026-12-30 (Desktop Neck Lab v2 · Cloudflare Free Plan Scale Rebuild)
 
 ### Added

@@ -37,6 +37,12 @@ test.describe('Desktop Neck Lab v2 smoke flow', () => {
     await page.goto('/')
     await expect(page.getByTestId('neck-lab-stage')).toBeVisible()
     await expect(page.getByTestId('btn-start-routine')).toBeVisible()
+    await expect(page.getByTestId('btn-privacy-shield')).toBeVisible()
+
+    // Verify Zero-Camera privacy dialog opens & closes cleanly
+    await page.getByTestId('btn-privacy-shield').click()
+    await expect(page.getByTestId('privacy-dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
 
     // Start break -> enters prep/cueing with body text strictly hidden.
     await page.getByTestId('btn-start-routine').click()

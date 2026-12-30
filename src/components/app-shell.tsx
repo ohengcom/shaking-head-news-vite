@@ -153,7 +153,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Compact Single-Row Soft-UI Glass Header */}
         <div className="sticky top-3 z-40 mx-auto w-full max-w-6xl px-3 sm:px-6">
-          <header className="shn-glass-surface flex h-14 items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--card)/0.84)] px-3.5 shadow-[var(--shadow-lg)] backdrop-blur-xl transition-[border-color,box-shadow,background-color] duration-200 sm:px-5">
+          <header className="shn-glass-surface flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--card)/0.88)] px-3.5 py-2 shadow-[var(--shadow-lg)] backdrop-blur-xl transition-[border-color,box-shadow,background-color] duration-200 sm:px-5">
             <div className="flex items-center gap-4 lg:gap-6">
               <Link
                 to="/"
@@ -162,11 +162,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-[hsl(var(--primary)/0.1)] shadow-[var(--shadow-sm)] ring-1 ring-[hsl(var(--primary)/0.2)] transition-shadow group-hover:shadow-[var(--shadow-md)]">
                   <img src="/icon.svg" alt="" aria-hidden="true" className="h-9 w-9" />
                 </span>
-                <div className="leading-tight">
-                  <div className="text-sm font-bold tracking-tight sm:text-[15px]">
+                <div className="leading-snug">
+                  <div className="text-[0.9375rem] font-semibold tracking-[-0.01em]">
                     {t('brandName')}
                   </div>
-                  <div className="hidden text-[11px] font-medium text-[hsl(var(--muted-foreground))] sm:block">
+                  <div className="hidden text-xs font-normal text-[hsl(var(--muted-foreground))] sm:block">
                     {t('brandSub')}
                   </div>
                 </div>
@@ -185,14 +185,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                       to={item.to}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-[color,background-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none',
+                        'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[0.8125rem] font-medium transition-[color,background-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:outline-none',
                         active
                           ? 'bg-[hsl(var(--card))] font-semibold text-[hsl(var(--primary))] shadow-[var(--shadow-sm)]'
                           : 'text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]'
                       )}
                     >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                      <span>{item.label}</span>
+                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span className="shn-trim-text">{item.label}</span>
                     </Link>
                   )
                 })}
@@ -206,10 +206,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={toggleLanguage}
                 aria-label={t('switchLang')}
                 title={language === 'zh' ? 'Switch to English' : '切换为中文'}
-                className="h-9 gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
+                className="min-h-9 gap-1.5 rounded-xl px-2.5 text-xs font-medium text-[hsl(var(--muted-foreground))] hover:text-[hsl(var(--foreground))]"
               >
                 <Languages className="h-4 w-4" aria-hidden="true" />
-                <span>{language === 'zh' ? 'EN' : '中文'}</span>
+                <span className="shn-trim-text">{language === 'zh' ? 'EN' : '中文'}</span>
               </Button>
 
               <Button
@@ -350,7 +350,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Heart className="h-3.5 w-3.5 text-rose-500" aria-hidden="true" />
                 <span>{t('footerMadeWith')}</span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono text-[11px] text-[hsl(var(--muted-foreground))]">
+                <span className="shn-num text-xs text-[hsl(var(--muted-foreground))]">
                   v{packageJson.version}
                 </span>
               </div>

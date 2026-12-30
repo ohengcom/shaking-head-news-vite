@@ -3,8 +3,10 @@
 
 @theme {
   --font-sans:
-    'Manrope', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui,
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    'Noto Sans Variable', 'Noto Sans SC Variable', 'Noto Sans SC', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, -apple-system,
+    BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -12,33 +14,38 @@
     color-scheme: light;
 
     /* Zen Editorial Paper — Warm, calm low-glare reading ground (WCAG AA/AAA) */
-    --background: 45 24% 96.5%;
-    --foreground: 40 9% 11%;
-    --card: 45 30% 99.2%;
-    --card-foreground: 40 9% 11%;
-    --surface-subtle: 43 18% 92.8%;
+    --background: 43 24% 96.2%;
+    --foreground: 36 10% 13%;
+    --card: 44 36% 99.2%;
+    --card-foreground: 36 10% 13%;
+    --surface-subtle: 42 18% 92.6%;
 
-    /* Restrained Botanical Sage-Emerald (6.0:1+ on white) & Muted Slate Blue */
-    --primary: 161 61% 26%;
-    --primary-foreground: 45 30% 99%;
-    --secondary: 215 48% 38%;
+    /* Restrained Botanical Sage-Emerald (6.0:1+ on paper) & Muted Slate Blue */
+    --primary: 161 58% 26%;
+    --primary-foreground: 44 34% 99%;
+    --secondary: 215 46% 38%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 43 16% 91.5%;
-    --muted-foreground: 42 7% 38%;
-    --accent: 43 18% 91%;
-    --accent-foreground: 40 9% 11%;
+    --muted: 42 16% 91.5%;
+    --muted-foreground: 38 7% 40%;
+    --accent: 42 19% 90.8%;
+    --accent-foreground: 36 10% 13%;
     --destructive: 0 64% 44%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 42 15% 86%;
-    --input: 42 14% 82%;
-    --ring: 161 61% 26%;
+    --border: 40 16% 86.5%;
+    --input: 40 14% 82%;
+    --ring: 161 58% 26%;
 
-    --shadow-sm: 0 1px 2px 0 rgb(28 27 24 / 0.04);
-    --shadow-md: 0 6px 20px -6px rgb(28 27 24 / 0.07);
-    --shadow-lg: 0 18px 42px -16px rgb(28 27 24 / 0.11);
-    --shadow-hover: 0 10px 24px -8px rgb(28 27 24 / 0.09);
+    /* Layered warm paper elevation tokens */
+    --shadow-sm: 0 1px 2px 0 rgb(34 30 22 / 0.045);
+    --shadow-md: 0 6px 20px -6px rgb(34 30 22 / 0.075), 0 1px 3px 0 rgb(34 30 22 / 0.035);
+    --shadow-lg: 0 20px 44px -18px rgb(34 30 22 / 0.12), 0 2px 6px -1px rgb(34 30 22 / 0.04);
+    --shadow-hover: 0 10px 26px -8px rgb(34 30 22 / 0.095);
+    --shadow-sheet:
+      0 1px 0 0 rgb(255 255 255 / 0.85) inset,
+      0 1px 2px 0 rgb(34 30 22 / 0.04),
+      0 14px 36px -16px rgb(34 30 22 / 0.09);
 
     --scrollbar-thumb: #8c887d;
     --scrollbar-track: #f1efe9;
@@ -48,32 +55,36 @@
     color-scheme: dark;
 
     /* Zen Editorial Ink — Calm low-glare warm charcoal */
-    --background: 216 14% 8%;
-    --foreground: 45 14% 93%;
-    --card: 216 13% 11.2%;
-    --card-foreground: 45 14% 93%;
-    --surface-subtle: 216 12% 14.5%;
+    --background: 218 14% 8.5%;
+    --foreground: 44 14% 92.5%;
+    --card: 218 13% 11.6%;
+    --card-foreground: 44 14% 92.5%;
+    --surface-subtle: 218 12% 15%;
 
-    --primary: 159 48% 53%;
-    --primary-foreground: 216 14% 8%;
-    --secondary: 214 58% 66%;
-    --secondary-foreground: 216 14% 8%;
+    --primary: 159 46% 54%;
+    --primary-foreground: 218 14% 8.5%;
+    --secondary: 214 56% 66%;
+    --secondary-foreground: 218 14% 8.5%;
 
-    --muted: 216 11% 16%;
-    --muted-foreground: 42 7% 62%;
-    --accent: 216 12% 18%;
-    --accent-foreground: 45 14% 93%;
+    --muted: 218 11% 16.5%;
+    --muted-foreground: 40 7% 64%;
+    --accent: 218 12% 18.5%;
+    --accent-foreground: 44 14% 92.5%;
     --destructive: 0 62% 54%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 216 11% 20%;
-    --input: 216 11% 24%;
-    --ring: 159 48% 53%;
+    --border: 218 11% 20.5%;
+    --input: 218 11% 24.5%;
+    --ring: 159 46% 54%;
 
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.25);
-    --shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.42);
-    --shadow-lg: 0 22px 48px -18px rgb(0 0 0 / 0.56);
-    --shadow-hover: 0 12px 26px -8px rgb(0 0 0 / 0.48);
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.28);
+    --shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.44);
+    --shadow-lg: 0 22px 48px -18px rgb(0 0 0 / 0.58);
+    --shadow-hover: 0 12px 26px -8px rgb(0 0 0 / 0.5);
+    --shadow-sheet:
+      0 1px 0 0 rgb(255 255 255 / 0.04) inset,
+      0 2px 6px 0 rgb(0 0 0 / 0.28),
+      0 18px 42px -18px rgb(0 0 0 / 0.52);
 
     --scrollbar-thumb: #6f747d;
     --scrollbar-track: #14171c;
@@ -90,8 +101,21 @@
     min-height: 100%;
     overflow-x: clip;
     font-family: var(--font-sans);
+    font-size-adjust: from-font;
+    font-kerning: normal;
+    font-optical-sizing: auto;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+    text-rendering: optimizeLegibility;
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
+  }
+
+  code,
+  kbd,
+  pre {
+    font-family: var(--font-mono);
+    font-size-adjust: from-font;
   }
 
   * {
@@ -101,6 +125,19 @@
   ::selection {
     background-color: hsl(var(--primary) / 0.22);
     color: hsl(var(--foreground));
+  }
+}
+
+/* Fallback normalization for browsers without font-size-adjust: from-font */
+@supports not (font-size-adjust: from-font) {
+  body {
+    line-height: 1.65;
+  }
+
+  code,
+  kbd,
+  pre {
+    font-size: 0.92em;
   }
 }
 
@@ -115,6 +152,64 @@
   html::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }
+}
+
+/* Typographic harmony & precision utilities */
+.shn-heading-balance {
+  text-wrap: balance;
+}
+
+.shn-reading-pretty {
+  text-wrap: pretty;
+}
+
+.shn-num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings:
+    'tnum' 1,
+    'lnum' 1;
+}
+
+/* Trim ghost leading on short UI labels, buttons & badges for exact optical alignment */
+.shn-trim-text {
+  text-box: trim-both cap alphabetic;
+}
+
+/* Warm tactile paper atmosphere & elevated broadsheet surface */
+.shn-paper-canvas {
+  background-color: hsl(var(--background));
+  background-image:
+    radial-gradient(64rem 34rem at 50% 0%, hsl(var(--primary) / 0.045), transparent 72%),
+    radial-gradient(48rem 28rem at 82% 100%, hsl(40 36% 86% / 0.42), transparent 70%);
+}
+
+.dark .shn-paper-canvas {
+  background-image:
+    radial-gradient(64rem 34rem at 50% 0%, hsl(var(--primary) / 0.07), transparent 72%),
+    radial-gradient(48rem 28rem at 82% 100%, hsl(215 30% 18% / 0.4), transparent 70%);
+}
+
+.shn-editorial-sheet {
+  background-color: hsl(var(--card));
+  box-shadow: var(--shadow-sheet);
+}
+
+.shn-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  border-radius: 0.375rem;
+  border: 1px solid hsl(var(--border));
+  background-color: hsl(var(--surface-subtle) / 0.85);
+  padding: 0.16rem 0.42rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1;
+  color: hsl(var(--foreground) / 0.82);
+  box-shadow: 0 1px 0 0 hsl(var(--border));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -259,7 +354,9 @@ details.shn-details-accordion:not([open])::details-content {
 
 @media (forced-colors: active) {
   .shn-glass-surface,
-  .shn-card-lift {
+  .shn-card-lift,
+  .shn-editorial-sheet,
+  .shn-kbd {
     border: 1px solid CanvasText;
   }
 }

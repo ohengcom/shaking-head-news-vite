@@ -58,10 +58,10 @@ export function ScienceGuideClient() {
             </Link>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="shn-heading-balance text-3xl font-bold tracking-[-0.015em] sm:text-4xl">
             {isZh ? '科学放松指南' : 'The Science Behind Shaking Head News'}
           </h1>
-          <p className="max-w-3xl text-sm leading-relaxed text-[hsl(var(--muted-foreground))] sm:text-base">
+          <p className="shn-reading-pretty max-w-3xl text-sm leading-[1.7] text-[hsl(var(--muted-foreground))] sm:text-base">
             {isZh
               ? '每一个动作、保持秒数、以及我们刻意排除的高风险动作，均来自 Mayo Clinic、Cleveland Clinic、NHS 物理治疗手册、AOA、OSHA、Cochrane 与 JOSPT 等公开权威机构指南。我们追求温和、诚实与可核验，绝不制造颈椎焦虑。'
               : 'Every drill, hold duration, and intentional exclusion in this app is grounded in public guidance from Mayo Clinic, Cleveland Clinic, NHS physiotherapy leaflets, AOA, OSHA, Cochrane, and JOSPT. Calm, honest, verifiable—never scare tactics.'}
@@ -240,12 +240,12 @@ export function ScienceGuideClient() {
           {ERGONOMIC_CHECKLIST.map((item) => (
             <Card key={item.id} className="shn-card-lift">
               <CardHeader className="pb-2">
-                <div className="font-mono text-sm font-bold text-[hsl(var(--primary))]">
+                <div className="shn-num text-sm font-semibold text-[hsl(var(--primary))]">
                   {item.metric[language]}
                 </div>
                 <CardTitle className="text-base">{item.title[language]}</CardTitle>
               </CardHeader>
-              <CardContent className="text-xs leading-relaxed text-[hsl(var(--muted-foreground))]">
+              <CardContent className="shn-reading-pretty text-xs leading-[1.65] text-[hsl(var(--muted-foreground))]">
                 {item.detail[language]}
               </CardContent>
             </Card>
@@ -279,15 +279,15 @@ export function ScienceGuideClient() {
                       className="h-4 w-4 shrink-0 text-[hsl(var(--primary))] transition-transform duration-200 group-open:rotate-180"
                       aria-hidden="true"
                     />
-                    <span className="text-sm font-bold text-[hsl(var(--foreground))] sm:text-base">
+                    <span className="text-sm font-semibold text-[hsl(var(--foreground))] sm:text-base">
                       {ex.name[language]}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="secondary" className="text-[11px]">
+                    <Badge variant="secondary" className="text-xs">
                       {ex.categoryLabel[language]}
                     </Badge>
-                    <Badge variant="outline" className="font-mono text-[11px]">
+                    <Badge variant="outline" className="shn-num text-xs">
                       {ex.guidelineHoldSeconds[0] === ex.guidelineHoldSeconds[1]
                         ? `${ex.guidelineHoldSeconds[0]}s`
                         : `${ex.guidelineHoldSeconds[0]}–${ex.guidelineHoldSeconds[1]}s`}
@@ -296,11 +296,13 @@ export function ScienceGuideClient() {
                 </summary>
 
                 <div className="space-y-4 border-t border-[hsl(var(--border)/0.75)] px-5 py-4 text-sm">
-                  <p className="font-medium text-[hsl(var(--foreground))]">{ex.target[language]}</p>
+                  <p className="shn-reading-pretty font-medium text-[hsl(var(--foreground))]">
+                    {ex.target[language]}
+                  </p>
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2 rounded-xl bg-[hsl(var(--surface-subtle)/0.65)] p-3.5">
-                      <div className="text-xs font-bold text-[hsl(var(--primary))]">
+                      <div className="text-xs font-semibold text-[hsl(var(--primary))]">
                         {isZh ? '起始姿势与标准步骤' : 'Starting Posture & Steps'}
                       </div>
                       <p className="text-xs text-[hsl(var(--muted-foreground))]">
@@ -315,7 +317,7 @@ export function ScienceGuideClient() {
 
                     <div className="space-y-3 rounded-xl bg-[hsl(var(--surface-subtle)/0.65)] p-3.5 text-xs leading-relaxed">
                       <div>
-                        <div className="mb-1 font-bold text-[hsl(var(--foreground))]">
+                        <div className="mb-1 font-semibold text-[hsl(var(--foreground))]">
                           {isZh ? '指南剂量与本应用配方' : 'Guideline vs. Micro-Break Dose'}
                         </div>
                         <p className="text-[hsl(var(--muted-foreground))]">
@@ -335,7 +337,7 @@ export function ScienceGuideClient() {
                       </div>
 
                       <div>
-                        <div className="mb-1 font-bold text-amber-700 dark:text-amber-400">
+                        <div className="mb-1 font-semibold text-amber-700 dark:text-amber-400">
                           {isZh ? '常见错误' : 'Common Mistakes'}
                         </div>
                         <ul className="list-disc space-y-1 pl-4 text-[hsl(var(--muted-foreground))]">
@@ -398,7 +400,7 @@ export function ScienceGuideClient() {
                 >
                   <div className="min-w-0">
                     <div className="flex items-baseline gap-2">
-                      <span className="font-mono text-xs font-semibold text-[hsl(var(--primary))]">
+                      <span className="shn-num text-xs font-semibold text-[hsl(var(--primary))]">
                         [{index + 1}]
                       </span>
                       <span className="font-semibold text-[hsl(var(--foreground))]">
@@ -409,7 +411,7 @@ export function ScienceGuideClient() {
                       {item.title}
                     </p>
                     {item.verifiedNote && (
-                      <p className="mt-0.5 text-[11px] text-[hsl(var(--primary))]">
+                      <p className="mt-0.5 text-xs text-[hsl(var(--primary))]">
                         {item.verifiedNote[language]}
                       </p>
                     )}

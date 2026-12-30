@@ -51,65 +51,71 @@ export const ROUTINE_BLOCKS: RoutineBlockMeta[] = [
     id: 'prep',
     index: 0,
     startSec: 0,
-    durationSec: 5,
+    durationSec: 6,
     shortLabel: { zh: '准备', en: 'Prep' },
     title: { zh: '坐直沉肩 · 无痛原则', en: 'Settle In · Pain-Free Only' },
   },
   {
     id: 'rotation',
     index: 1,
-    startSec: 5,
-    durationSec: 64,
+    startSec: 6,
+    durationSec: 68,
     shortLabel: { zh: '① 左右转头', en: '1. Turn' },
     title: { zh: '左右慢转头 + 停稳水平读', en: 'Gentle Neck Turns + Settled Reading' },
   },
   {
     id: 'chin_tuck',
     index: 2,
-    startSec: 69,
-    durationSec: 26,
-    shortLabel: { zh: '② 下巴后缩', en: '2. Chin Tuck' },
-    title: { zh: '下巴水平后缩（深层颈肌激活）', en: 'Chin Tuck (Deep Neck Flexors)' },
+    startSec: 74,
+    durationSec: 31,
+    shortLabel: { zh: '② 收下巴示范', en: '2. Chin Tuck' },
+    title: { zh: '下巴水平后缩（动作示范动画）', en: 'Chin Tuck (Guided Form Animation)' },
   },
   {
     id: 'scapular',
     index: 3,
-    startSec: 95,
-    durationSec: 26,
-    shortLabel: { zh: '③ 肩胛后缩', en: '3. Scapular' },
-    title: { zh: '肩胛骨后缩夹紧（扩胸收背）', en: 'Scapular Retraction (Postural Support)' },
+    startSec: 105,
+    durationSec: 31,
+    shortLabel: { zh: '③ 肩胛示范', en: '3. Scapular' },
+    title: {
+      zh: '肩胛骨后缩夹紧（动作示范动画）',
+      en: 'Scapular Retraction (Guided Form Animation)',
+    },
   },
   {
     id: 'block3',
     index: 4,
-    startSec: 121,
-    durationSec: 32,
-    shortLabel: { zh: '④ 侧倾放松', en: '4. Side Tilt' },
-    title: { zh: '侧倾放松（可一键替换）', en: 'Side Release (Swappable)' },
+    startSec: 136,
+    durationSec: 34,
+    shortLabel: { zh: '④ 侧倾 45°', en: '4. 45° Tilt' },
+    title: {
+      zh: '耳朵贴肩侧倾（卡片同步 45° 旋转）',
+      en: 'Ear-to-Shoulder Side Tilt (45° Rotated Card)',
+    },
   },
   {
     id: 'far_gaze',
     index: 5,
-    startSec: 153,
+    startSec: 170,
     durationSec: 20,
     shortLabel: { zh: '⑤ 远眺护眼', en: '5. Far Gaze' },
-    title: { zh: '20 秒真离屏远眺 + 自然眨眼', en: '20s Eyes-Off-Screen Far Gaze' },
+    title: { zh: '20 秒真离屏远眺护眼', en: '20s Eyes-Off-Screen Far Gaze' },
   },
 ]
 
-export const TOTAL_ROUTINE_SECONDS = ROUTINE_BLOCKS.reduce((sum, b) => sum + b.durationSec, 0) // 173s
+export const TOTAL_ROUTINE_SECONDS = ROUTINE_BLOCKS.reduce((sum, b) => sum + b.durationSec, 0) // 190s
 
 export interface RoutineConfig {
   readingMode: ReadingMode
-  classicTiltDeg: number // clamped 10..20
+  classicTiltDeg: number // clamped 10..45
   displayPreset: DisplayPreset
   block3Exercise: ExerciseId // 'lateral_flexion' | 'shoulder_shrug_drop' | 'scapular_retraction' | 'gentle_flexion'
   reducedMotion: boolean
 }
 
 export const DEFAULT_ROUTINE_CONFIG: RoutineConfig = {
-  readingMode: 'scientific',
-  classicTiltDeg: 15,
+  readingMode: 'classic_tilt',
+  classicTiltDeg: 45,
   displayPreset: 'desktop',
   block3Exercise: 'lateral_flexion',
   reducedMotion: false,
@@ -185,7 +191,7 @@ export function sanitizeBlock3Exercise(id: ExerciseId): ExerciseId {
  */
 export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfig): RoutineFrame {
   const elapsedSec = clampNumber(rawElapsedSec, 0, TOTAL_ROUTINE_SECONDS)
-  const safeTiltDeg = clampNumber(Math.round(config.classicTiltDeg), 10, 20)
+  const safeTiltDeg = clampNumber(Math.round(config.classicTiltDeg), 10, 45)
   const block3Ex = sanitizeBlock3Exercise(config.block3Exercise)
   const progressRatio = clampNumber(elapsedSec / TOTAL_ROUTINE_SECONDS, 0, 1)
 
@@ -230,7 +236,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
 
   const phaseElapsed = elapsedSec - block.startSec
 
-  // 0. Prep (5s)
+  // 0. Prep (6s)
   if (block.id === 'prep') {
     const remain = Math.max(1, Math.ceil(block.durationSec - phaseElapsed))
     return {
@@ -258,24 +264,24 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         en: 'Sit tall, drop your shoulders, soften your jaw',
       },
       subCueText: {
-        zh: '全程缓慢、无痛；如有任何不适按 Esc 立即回正',
-        en: 'Move slowly within a pain-free range; press Esc anytime to level',
+        zh: '全程零摄像头 · 缓慢无痛，随时可按 Esc 回正或跳过任意阶段',
+        en: 'Zero camera · Move slowly and pain-free; press Esc anytime to level',
       },
       audioCueKey: 'prep',
     }
   }
 
-  // 1. Neck Rotation (64s = 4 rounds x 16s: Left -> Right -> Left -> Right)
+  // 1. Neck Rotation (68s = 4 rounds x 17s: 4s cue + 10s settled reading + 3s center)
   if (block.id === 'rotation') {
-    const roundDuration = 16
+    const roundDuration = 17
     const roundIdx = Math.min(3, Math.floor(phaseElapsed / roundDuration))
     const local = phaseElapsed - roundIdx * roundDuration
     const isLeft = roundIdx % 2 === 0
     const anchor: CardAnchor = isLeft ? 'left' : 'right'
     const isLaptop = config.displayPreset === 'laptop'
 
-    if (local < 3) {
-      const remain = Math.max(1, Math.ceil(3 - local))
+    if (local < 4) {
+      const remain = Math.max(1, Math.ceil(4 - local))
       return {
         elapsedSec,
         totalSec: TOTAL_ROUTINE_SECONDS,
@@ -294,27 +300,27 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         repLabel: `${roundIdx + 1} / 4`,
         newsIndex: roundIdx,
         breathPhase: 'inhale',
-        breathProgress: local / 3,
+        breathProgress: local / 4,
         pose: isLeft ? 'turn_left' : 'turn_right',
         cueText: isLeft
           ? {
               zh: isLaptop
-                ? '鼻尖主动缓慢转向屏幕左框外缘，双肩不动'
-                : '双肩保持不动，头部缓慢转向左侧',
+                ? '双肩放松不动，顺着左侧简报慢慢向左看'
+                : '双肩保持不动，顺着左侧阅读卡舒展颈右侧',
               en: isLaptop
-                ? 'Gently point your nose toward the left bezel—keep shoulders still'
-                : 'Keep shoulders still and slowly turn your head left',
+                ? 'Relax shoulders and gaze gently toward the left card'
+                : 'Keep shoulders still and gently turn toward the left card',
             }
           : {
               zh: isLaptop
-                ? '鼻尖主动缓慢转向屏幕右框外缘，双肩不动'
-                : '双肩保持不动，头部缓慢转向右侧',
+                ? '双肩放松不动，顺着右侧简报慢慢向右看'
+                : '双肩保持不动，顺着右侧阅读卡舒展颈左侧',
               en: isLaptop
-                ? 'Gently point your nose toward the right bezel—keep shoulders still'
-                : 'Keep shoulders still and slowly turn your head right',
+                ? 'Relax shoulders and gaze gently toward the right card'
+                : 'Keep shoulders still and gently turn toward the right card',
             },
         subCueText: {
-          zh: '转场期间已隐藏正文，停稳后将呈现清晰水平简报',
+          zh: '转场期间已隐藏正文，停稳后呈现清晰水平简报',
           en: 'Text stays hidden while moving; headline appears once settled',
         },
         audioCueKey: `rotation-${roundIdx}-cue`,
@@ -341,11 +347,11 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         repLabel: `${roundIdx + 1} / 4`,
         newsIndex: roundIdx,
         breathPhase: 'exhale',
-        breathProgress: (local - 3) / 11,
+        breathProgress: (local - 4) / 10,
         pose: isLeft ? 'turn_left' : 'turn_right',
         cueText: {
-          zh: '停稳保持，自由呼吸读完这条简报',
-          en: 'Hold comfortably, breathe freely & read this headline',
+          zh: '停稳保持，自由呼吸轻松读简报',
+          en: 'Hold comfortably, breathe freely & read calmly',
         },
         subCueText: {
           zh: '感觉颈侧轻微牵拉即可，双肩保持下沉',
@@ -355,7 +361,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
       }
     }
 
-    const remain = Math.max(1, Math.ceil(16 - local))
+    const remain = Math.max(1, Math.ceil(17 - local))
     return {
       elapsedSec,
       totalSec: TOTAL_ROUTINE_SECONDS,
@@ -374,26 +380,26 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
       repLabel: `${roundIdx + 1} / 4`,
       newsIndex: roundIdx,
       breathPhase: 'neutral',
-      breathProgress: (local - 14) / 2,
+      breathProgress: (local - 14) / 3,
       pose: 'neutral',
       cueText: {
-        zh: '缓慢回正到屏幕中央，放松片刻',
+        zh: '缓慢回正到中央，放松肩颈',
         en: 'Return slowly to center and soften your neck',
       },
       subCueText: {
-        zh: roundIdx < 3 ? '准备转向另一侧' : '下一步：下巴水平后缩（深层颈肌）',
+        zh: roundIdx < 3 ? '准备转向另一侧阅读' : '下一步：下巴水平后缩（标准动作示范动画）',
         en:
           roundIdx < 3
             ? 'Switching to the opposite side next'
-            : 'Next: Chin Tuck (deep neck flexors)',
+            : 'Next: Chin Tuck (guided animation)',
       },
       audioCueKey: `rotation-${roundIdx}-center`,
     }
   }
 
-  // 2. Chin Tuck (26s = 2s setup cue + 3 reps x 8s [5s exhale hold + 3s inhale relax])
+  // 2. Chin Tuck (31s = 4s setup cue + 3 reps x 9s [5s exhale hold + 4s inhale relax])
   if (block.id === 'chin_tuck') {
-    if (phaseElapsed < 2) {
+    if (phaseElapsed < 4) {
       return {
         elapsedSec,
         totalSec: TOTAL_ROUTINE_SECONDS,
@@ -405,29 +411,29 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         subPhase: 'cueing',
         exerciseId: 'chin_tuck',
         showReadingText: false,
-        anchor: 'lower_center',
+        anchor: 'center',
         cardTiltDeg: 0,
         directionCue: 'center',
-        countdownSec: Math.max(1, Math.ceil(2 - phaseElapsed)),
+        countdownSec: Math.max(1, Math.ceil(4 - phaseElapsed)),
         repLabel: '1 / 3',
         newsIndex: 4,
         breathPhase: 'inhale',
-        breathProgress: phaseElapsed / 2,
+        breathProgress: phaseElapsed / 4,
         pose: 'neutral',
         cueText: {
-          zh: '回到正前方 · 准备做下巴水平后缩',
-          en: 'Look straight ahead · prepare for Chin Tuck',
+          zh: '下巴水平后缩 · 跟着示范动画做',
+          en: 'Chin Tuck · follow the guided animation',
         },
         subCueText: {
-          zh: '眼睛平视前方，切勿低头或仰头',
-          en: 'Keep eyes level—glide horizontally, do not nod down',
+          zh: '眼睛平视前方，像推抽屉一样水平轻收，切勿低头',
+          en: 'Keep eyes level and glide horizontally—do not nod down',
         },
         audioCueKey: 'chin_tuck-intro',
       }
     }
 
-    const repElapsed = phaseElapsed - 2
-    const repDuration = 8
+    const repElapsed = phaseElapsed - 4
+    const repDuration = 9
     const repIdx = Math.min(2, Math.floor(repElapsed / repDuration))
     const local = repElapsed - repIdx * repDuration
     const isHold = local < 5
@@ -443,35 +449,35 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
       subPhase: isHold ? 'holding' : 'relax',
       exerciseId: 'chin_tuck',
       showReadingText: true,
-      anchor: 'lower_center',
+      anchor: 'center',
       cardTiltDeg: 0,
       directionCue: 'center',
-      countdownSec: isHold ? Math.max(1, Math.ceil(5 - local)) : Math.max(1, Math.ceil(8 - local)),
+      countdownSec: isHold ? Math.max(1, Math.ceil(5 - local)) : Math.max(1, Math.ceil(9 - local)),
       repLabel: `${repIdx + 1} / 3`,
       newsIndex: 4,
       breathPhase: isHold ? 'exhale' : 'inhale',
-      breathProgress: isHold ? local / 5 : (local - 5) / 3,
+      breathProgress: isHold ? local / 5 : (local - 5) / 4,
       pose: isHold ? 'chin_tuck' : 'neutral',
       cueText: isHold
         ? {
-            zh: '呼气 · 下巴水平向后轻收（别低头），保持 5 秒读这条',
-            en: 'Exhale · glide chin straight back (no nodding) & hold 5s',
+            zh: '呼气 · 下巴水平向后轻收 5 秒（眼睛保持平视）',
+            en: 'Exhale · glide chin straight back for 5s (keep eyes level)',
           }
         : {
-            zh: '吸气 · 轻柔放松回到自然位，准备下一轮',
+            zh: '吸气 · 轻柔回到自然位，准备下一轮',
             en: 'Inhale · release softly back to neutral',
           },
       subCueText: {
-        zh: '延长呼气可帮上斜方肌卸力 · 绝不憋气',
-        en: 'Slow extended exhalation eases upper-trapezius tension',
+        zh: '对照示范动画：耳垂向肩峰垂直线轻移，绝不低头或憋气',
+        en: 'Match the animation: align ear over shoulder without nodding down',
       },
       audioCueKey: `chin_tuck-${repIdx}-${isHold ? 'hold' : 'relax'}`,
     }
   }
 
-  // 3. Scapular Retraction (26s = 2s setup cue + 3 reps x 8s [5s exhale hold + 3s inhale relax])
+  // 3. Scapular Retraction (31s = 4s setup cue + 3 reps x 9s [5s exhale hold + 4s inhale relax])
   if (block.id === 'scapular') {
-    if (phaseElapsed < 2) {
+    if (phaseElapsed < 4) {
       return {
         elapsedSec,
         totalSec: TOTAL_ROUTINE_SECONDS,
@@ -483,29 +489,29 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         subPhase: 'cueing',
         exerciseId: 'scapular_retraction',
         showReadingText: false,
-        anchor: 'lower_center',
+        anchor: 'center',
         cardTiltDeg: 0,
         directionCue: 'center',
-        countdownSec: Math.max(1, Math.ceil(2 - phaseElapsed)),
+        countdownSec: Math.max(1, Math.ceil(4 - phaseElapsed)),
         repLabel: '1 / 3',
         newsIndex: 5,
         breathPhase: 'inhale',
-        breathProgress: phaseElapsed / 2,
+        breathProgress: phaseElapsed / 4,
         pose: 'neutral',
         cueText: {
-          zh: '准备肩胛骨后缩 · 展开胸口放松颈部',
-          en: 'Prepare for Scapular Retraction · open chest, relax neck',
+          zh: '肩胛骨后缩夹紧 · 跟着示范动画做',
+          en: 'Scapular Retraction · follow the guided animation',
         },
         subCueText: {
-          zh: '头部稳在正中，只用背部肩胛骨轻夹',
+          zh: '头部稳在正中，只用背部肩胛骨向后下轻夹',
           en: 'Keep head still and centered—move only the shoulder blades',
         },
         audioCueKey: 'scapular-intro',
       }
     }
 
-    const repElapsed = phaseElapsed - 2
-    const repDuration = 8
+    const repElapsed = phaseElapsed - 4
+    const repDuration = 9
     const repIdx = Math.min(2, Math.floor(repElapsed / repDuration))
     const local = repElapsed - repIdx * repDuration
     const isHold = local < 5
@@ -521,18 +527,18 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
       subPhase: isHold ? 'holding' : 'relax',
       exerciseId: 'scapular_retraction',
       showReadingText: true,
-      anchor: 'lower_center',
+      anchor: 'center',
       cardTiltDeg: 0,
       directionCue: 'center',
-      countdownSec: isHold ? Math.max(1, Math.ceil(5 - local)) : Math.max(1, Math.ceil(8 - local)),
+      countdownSec: isHold ? Math.max(1, Math.ceil(5 - local)) : Math.max(1, Math.ceil(9 - local)),
       repLabel: `${repIdx + 1} / 3`,
       newsIndex: 5,
       breathPhase: isHold ? 'exhale' : 'inhale',
-      breathProgress: isHold ? local / 5 : (local - 5) / 3,
+      breathProgress: isHold ? local / 5 : (local - 5) / 4,
       pose: isHold ? 'scapular_squeeze' : 'neutral',
       cueText: isHold
         ? {
-            zh: '呼气 · 双肩向后下方沉降并轻夹肩胛骨，保持 5 秒',
+            zh: '呼气 · 双肩向后下方沉降并轻夹肩胛骨 5 秒',
             en: 'Exhale · draw shoulder blades back & down, hold 5s',
           }
         : {
@@ -540,17 +546,17 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
             en: 'Inhale · soften shoulder blades back to neutral',
           },
       subCueText: {
-        zh: '像在肩胛间轻轻夹住一支笔 · 切勿耸肩或前探下巴',
-        en: 'Imagine lightly holding a pencil between your blades—no shrugging',
+        zh: '对照示范动画：像在肩胛间轻轻夹住一支笔 · 切勿耸肩',
+        en: 'Match the animation: pinch gently between blades—no shrugging',
       },
       audioCueKey: `scapular-${repIdx}-${isHold ? 'hold' : 'relax'}`,
     }
   }
 
-  // 4. Block 3 (32s — Default lateral_flexion, replaceable with shoulder_shrug_drop / scapular_retraction / gentle_flexion)
+  // 4. Block 3 (34s — Default lateral_flexion with ±45° rotated reading card, swappable)
   if (block.id === 'block3') {
     if (block3Ex === 'shoulder_shrug_drop') {
-      if (phaseElapsed < 2) {
+      if (phaseElapsed < 4) {
         return {
           elapsedSec,
           totalSec: TOTAL_ROUTINE_SECONDS,
@@ -565,11 +571,11 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
           anchor: 'lower_center',
           cardTiltDeg: 0,
           directionCue: 'center',
-          countdownSec: Math.max(1, Math.ceil(2 - phaseElapsed)),
+          countdownSec: Math.max(1, Math.ceil(4 - phaseElapsed)),
           repLabel: '1 / 5',
           newsIndex: 6,
           breathPhase: 'inhale',
-          breathProgress: phaseElapsed / 2,
+          breathProgress: phaseElapsed / 4,
           pose: 'neutral',
           cueText: {
             zh: '已切换：耸肩—后沉放松（5 轮轻柔循环）',
@@ -582,11 +588,11 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
           audioCueKey: 'block3-shrug-intro',
         }
       }
-      const repElapsed = phaseElapsed - 2
+      const repElapsed = phaseElapsed - 4
       const repDuration = 6
       const repIdx = Math.min(4, Math.floor(repElapsed / repDuration))
       const local = repElapsed - repIdx * repDuration
-      const isUp = local < 2
+      const isUp = local < 2.5
       return {
         elapsedSec,
         totalSec: TOTAL_ROUTINE_SECONDS,
@@ -601,11 +607,13 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         anchor: 'lower_center',
         cardTiltDeg: 0,
         directionCue: 'center',
-        countdownSec: isUp ? Math.max(1, Math.ceil(2 - local)) : Math.max(1, Math.ceil(6 - local)),
+        countdownSec: isUp
+          ? Math.max(1, Math.ceil(2.5 - local))
+          : Math.max(1, Math.ceil(6 - local)),
         repLabel: `${repIdx + 1} / 5`,
         newsIndex: 6 + (repIdx % 2),
         breathPhase: isUp ? 'inhale' : 'exhale',
-        breathProgress: isUp ? local / 2 : (local - 2) / 4,
+        breathProgress: isUp ? local / 2.5 : (local - 2.5) / 3.5,
         pose: isUp ? 'shrug_up' : 'shrug_drop',
         cueText: isUp
           ? {
@@ -625,7 +633,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
     }
 
     if (block3Ex === 'scapular_retraction') {
-      if (phaseElapsed < 2) {
+      if (phaseElapsed < 4) {
         return {
           elapsedSec,
           totalSec: TOTAL_ROUTINE_SECONDS,
@@ -637,14 +645,14 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
           subPhase: 'cueing',
           exerciseId: 'scapular_retraction',
           showReadingText: false,
-          anchor: 'lower_center',
+          anchor: 'center',
           cardTiltDeg: 0,
           directionCue: 'center',
-          countdownSec: Math.max(1, Math.ceil(2 - phaseElapsed)),
+          countdownSec: Math.max(1, Math.ceil(4 - phaseElapsed)),
           repLabel: '1 / 3',
           newsIndex: 6,
           breathPhase: 'inhale',
-          breathProgress: phaseElapsed / 2,
+          breathProgress: phaseElapsed / 4,
           pose: 'neutral',
           cueText: {
             zh: '已切换：加练一组肩胛骨后缩',
@@ -657,7 +665,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
           audioCueKey: 'block3-scap-intro',
         }
       }
-      const repElapsed = phaseElapsed - 2
+      const repElapsed = phaseElapsed - 4
       const repDuration = 10
       const repIdx = Math.min(2, Math.floor(repElapsed / repDuration))
       const local = repElapsed - repIdx * repDuration
@@ -673,7 +681,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         subPhase: isHold ? 'holding' : 'relax',
         exerciseId: 'scapular_retraction',
         showReadingText: true,
-        anchor: 'lower_center',
+        anchor: 'center',
         cardTiltDeg: 0,
         directionCue: 'center',
         countdownSec: isHold
@@ -702,11 +710,11 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
     }
 
     if (block3Ex === 'gentle_flexion') {
-      const roundDuration = 16
+      const roundDuration = 17
       const roundIdx = Math.min(1, Math.floor(phaseElapsed / roundDuration))
       const local = phaseElapsed - roundIdx * roundDuration
 
-      if (local < 3) {
+      if (local < 4) {
         return {
           elapsedSec,
           totalSec: TOTAL_ROUTINE_SECONDS,
@@ -721,15 +729,15 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
           anchor: 'lower_center',
           cardTiltDeg: 0,
           directionCue: 'down',
-          countdownSec: Math.max(1, Math.ceil(3 - local)),
+          countdownSec: Math.max(1, Math.ceil(4 - local)),
           repLabel: `${roundIdx + 1} / 2`,
           newsIndex: 6 + roundIdx,
           breathPhase: 'inhale',
-          breathProgress: local / 3,
+          breathProgress: local / 4,
           pose: 'gentle_flexion',
           cueText: {
-            zh: '双肩挺直不动，下巴缓慢轻柔向胸口微低',
-            en: 'Keep shoulders straight and gently lower your chin slightly',
+            zh: '双肩挺直不动，顺着下方卡片舒展后颈',
+            en: 'Keep shoulders tall and gently stretch the back of your neck',
           },
           subCueText: {
             zh: '仅到后颈有轻微舒适拉长感即可，切勿大力低头',
@@ -739,7 +747,7 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         }
       }
 
-      if (local < 13) {
+      if (local < 14) {
         return {
           elapsedSec,
           totalSec: TOTAL_ROUTINE_SECONDS,
@@ -754,11 +762,11 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
           anchor: 'lower_center',
           cardTiltDeg: 0,
           directionCue: 'down',
-          countdownSec: Math.max(1, Math.ceil(13 - local)),
+          countdownSec: Math.max(1, Math.ceil(14 - local)),
           repLabel: `${roundIdx + 1} / 2`,
           newsIndex: 6 + roundIdx,
           breathPhase: 'exhale',
-          breathProgress: (local - 3) / 10,
+          breathProgress: (local - 4) / 10,
           pose: 'gentle_flexion',
           cueText: {
             zh: '温和保持后颈舒展，自由呼吸读下方短讯',
@@ -786,34 +794,36 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         anchor: 'center',
         cardTiltDeg: 0,
         directionCue: 'center',
-        countdownSec: Math.max(1, Math.ceil(16 - local)),
+        countdownSec: Math.max(1, Math.ceil(17 - local)),
         repLabel: `${roundIdx + 1} / 2`,
         newsIndex: 6 + roundIdx,
         breathPhase: 'neutral',
-        breathProgress: (local - 13) / 3,
+        breathProgress: (local - 14) / 3,
         pose: 'neutral',
         cueText: {
           zh: '缓慢抬头回到平视位置',
           en: 'Lift head smoothly back to eye level',
         },
         subCueText: {
-          zh: roundIdx === 0 ? '放松 3 秒后再做一轮' : '下一步：20 秒离屏远眺护眼',
+          zh: roundIdx === 0 ? '放松片刻后再做一轮' : '下一步：20 秒离屏远眺护眼',
           en:
-            roundIdx === 0 ? 'Pause 3s before second round' : 'Next: 20s eyes-off-screen far gaze',
+            roundIdx === 0
+              ? 'Pause briefly before second round'
+              : 'Next: 20s eyes-off-screen far gaze',
         },
         audioCueKey: `block3-flex-${roundIdx}-center`,
       }
     }
 
-    // Default Block 3: Lateral Flexion (Ear-to-Shoulder, 2 rounds x 16s)
-    const roundDuration = 16
+    // Default Block 3: Lateral Flexion (Ear-to-Shoulder, 2 rounds x 17s: 4s cue + 10s tilted reading + 3s center)
+    const roundDuration = 17
     const roundIdx = Math.min(1, Math.floor(phaseElapsed / roundDuration))
     const local = phaseElapsed - roundIdx * roundDuration
     const isLeft = roundIdx === 0
     const useTilt = config.readingMode === 'classic_tilt' && !config.reducedMotion
     const holdTiltDeg = useTilt ? (isLeft ? -safeTiltDeg : safeTiltDeg) : 0
 
-    if (local < 3) {
+    if (local < 4) {
       return {
         elapsedSec,
         totalSec: TOTAL_ROUTINE_SECONDS,
@@ -828,28 +838,28 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         anchor: 'center',
         cardTiltDeg: 0,
         directionCue: isLeft ? 'left' : 'right',
-        countdownSec: Math.max(1, Math.ceil(3 - local)),
+        countdownSec: Math.max(1, Math.ceil(4 - local)),
         repLabel: `${roundIdx + 1} / 2`,
         newsIndex: 6 + roundIdx,
         breathPhase: 'inhale',
-        breathProgress: local / 3,
+        breathProgress: local / 4,
         pose: isLeft ? 'tilt_left' : 'tilt_right',
         cueText: isLeft
           ? {
-              zh: '左耳轻轻靠向左肩 · 右肩保持下沉不要耸起',
-              en: 'Lower your left ear toward your left shoulder · keep shoulders down',
+              zh: '左耳轻轻靠向左肩 · 右肩保持下沉',
+              en: 'Lower your left ear gently toward your left shoulder',
             }
           : {
-              zh: '右耳轻轻靠向右肩 · 左肩保持下沉不要耸起',
-              en: 'Lower your right ear toward your right shoulder · keep shoulders down',
+              zh: '右耳轻轻靠向右肩 · 左肩保持下沉',
+              en: 'Lower your right ear gently toward your right shoulder',
             },
         subCueText: {
           zh: useTilt
-            ? `经典对比模式：停稳后文字将静态倾斜 ${safeTiltDeg}°（移动中绝不显示正文）`
-            : '科学默认模式：停稳后在正前方呈现 0° 水平静止简报',
+            ? `停稳后阅读卡片将同步向${isLeft ? '左' : '右'}旋转 ${safeTiltDeg}°（移动中不显示正文）`
+            : '0° 水平模式：停稳后在正前方呈现水平静止简报',
           en: useTilt
-            ? `Classic comparison: card settles at ${safeTiltDeg}° static tilt (hidden while moving)`
-            : 'Scientific default: settled 0° horizontal headline appears once still',
+            ? `Reading card rotates ${isLeft ? '-' : '+'}${safeTiltDeg}° once settled (hidden while moving)`
+            : '0° Level mode: horizontal headline appears once still',
         },
         audioCueKey: `block3-lat-${roundIdx}-cue`,
       }
@@ -874,12 +884,12 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
         repLabel: `${roundIdx + 1} / 2`,
         newsIndex: 6 + roundIdx,
         breathPhase: 'exhale',
-        breathProgress: (local - 3) / 11,
+        breathProgress: (local - 4) / 10,
         pose: isLeft ? 'tilt_left' : 'tilt_right',
         cueText: useTilt
           ? {
-              zh: `停稳保持（${safeTiltDeg}° 对比读）· 双肩千万别耸起来`,
-              en: `Hold steady (${safeTiltDeg}° comparison) · keep both shoulders down`,
+              zh: `停稳侧倾（卡片同步 ${isLeft ? '-' : '+'}${safeTiltDeg}°）· 双肩放松下沉`,
+              en: `Hold side stretch (card tilted ${isLeft ? '-' : '+'}${safeTiltDeg}°) · drop shoulders`,
             }
           : {
               zh: '停稳保持 · 放松肩膀，自由呼吸读完这条简报',
@@ -907,11 +917,11 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
       anchor: 'center',
       cardTiltDeg: 0,
       directionCue: 'center',
-      countdownSec: Math.max(1, Math.ceil(16 - local)),
+      countdownSec: Math.max(1, Math.ceil(17 - local)),
       repLabel: `${roundIdx + 1} / 2`,
-      newsIndex: 10 + roundIdx,
+      newsIndex: 6 + roundIdx,
       breathPhase: 'neutral',
-      breathProgress: (local - 14) / 2,
+      breathProgress: (local - 14) / 3,
       pose: 'neutral',
       cueText: {
         zh: '缓慢回正头部，舒展双肩',
@@ -952,12 +962,12 @@ export function evaluateRoutineFrame(rawElapsedSec: number, config: RoutineConfi
     breathProgress: phaseElapsed / block.durationSec,
     pose: 'far_gaze',
     cueText: {
-      zh: '视线离开屏幕，望向 6 米以外并自然眨几次眼',
-      en: 'Look 6 meters (20 ft) away from the screen & blink naturally',
+      zh: '视线离开屏幕，望向 6 米外远景，让双眼休息',
+      en: 'Look 6 meters (20 ft) away from the screen to rest your eyes',
     },
     subCueText: {
-      zh: '不用盯倒计时——20 秒结束时会响起轻柔提示音',
-      en: 'No need to watch the timer—a gentle chime will sound when done',
+      zh: '不必盯着倒计时——语音与轻柔提示音会在结束时提醒你',
+      en: 'No need to watch the timer—voice & a gentle chime will cue you when done',
     },
     audioCueKey: midChime ? 'far_gaze-mid' : 'far_gaze-start',
   }
@@ -990,7 +1000,7 @@ export interface SafeCardGeometry {
  *   H_rot = W * sin(theta) + H * cos(theta)
  *
  * Guarantees the rotated card bounding box stays strictly inside the stage's
- * HUD-cleared safe viewport across 1280x720..3440x1440 and 0..20 deg tilt.
+ * HUD-cleared safe viewport across 1280x720..3440x1440 and 0..45 deg tilt.
  */
 export function computeSafeCardGeometry(params: {
   stageWidth: number
@@ -1004,7 +1014,7 @@ export function computeSafeCardGeometry(params: {
   const stageH = Math.max(360, params.stageHeight)
 
   const topPad = 60
-  const bottomPad = 76
+  const bottomPad = 44
   const sidePad = Math.max(24, Math.round(stageW * 0.03))
 
   // OSHA clamp: cap active horizontal span on ultrawide monitors (< 35 deg turn)
@@ -1017,7 +1027,7 @@ export function computeSafeCardGeometry(params: {
         : rawInnerW
 
   const availH = Math.max(180, stageH - topPad - bottomPad)
-  const theta = (clampNumber(Math.abs(params.tiltDeg), 0, 25) * Math.PI) / 180
+  const theta = (clampNumber(Math.abs(params.tiltDeg), 0, 45) * Math.PI) / 180
   const cosT = Math.cos(theta)
   const sinT = Math.sin(theta)
 
@@ -1033,13 +1043,16 @@ export function computeSafeCardGeometry(params: {
   // Enforce rotated vertical bounding box: W*sin(t) + H*cos(t) <= availH
   // and rotated horizontal bounding box: W*cos(t) + H*sin(t) <= activeSpanW
   if (sinT > 1e-4) {
-    // Allocate ~64% vertical budget to card height so multi-item cards breathe cleanly at up to 20 deg
-    const targetTiltedH = Math.min(Math.floor((availH * 0.64) / cosT), 360)
+    // At steep angles (up to 45 deg), divide the rotated budget proportionally (~60% width / ~40% height)
+    // so the card stays comfortably wide AND tall without hitting either viewport edge.
+    const minCardW = 240
+    const maxHForMinW = Math.max(120, Math.floor((availH - minCardW * sinT) / cosT))
+    const targetHShare = Math.abs(params.tiltDeg) >= 30 ? 0.43 : 0.56
+    const targetTiltedH = Math.min(Math.floor((availH * targetHShare) / cosT), 380)
     const requestedH = params.estimatedCardHeight
-      ? Math.max(params.estimatedCardHeight, targetTiltedH)
+      ? Math.min(Math.max(params.estimatedCardHeight, targetTiltedH), maxHForMinW)
       : targetTiltedH
-    const maxAllowedH = Math.max(140, Math.floor((availH - 260 * sinT) / cosT))
-    safeHeight = clampNumber(requestedH, 140, maxAllowedH)
+    safeHeight = clampNumber(requestedH, 120, maxHForMinW)
     const maxWByHeight = Math.floor((availH - safeHeight * cosT) / sinT)
     const maxWByWidth = Math.floor((activeSpanW - safeHeight * sinT) / cosT)
     safeWidth = clampNumber(Math.min(safeWidth, maxWByHeight, maxWByWidth), 220, activeSpanW)

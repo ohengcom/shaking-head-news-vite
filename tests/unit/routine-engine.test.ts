@@ -116,30 +116,42 @@ describe('routine-engine safety invariants', () => {
     }
   })
 
-  it('applies exact signed static tilt only during settled lateral_flexion hold in classic_tilt mode', () => {
+  it('applies exact signed static ±45° default tilt only during settled lateral_flexion hold in classic_tilt mode', () => {
+    expect(DEFAULT_ROUTINE_CONFIG.readingMode).toBe('classic_tilt')
+    expect(DEFAULT_ROUTINE_CONFIG.classicTiltDeg).toBe(45)
+
     const config = {
       ...DEFAULT_ROUTINE_CONFIG,
-      readingMode: 'classic_tilt' as const,
-      classicTiltDeg: 16,
       block3Exercise: 'lateral_flexion' as const,
       reducedMotion: false,
     }
 
-    const cueLeft = evaluateRoutineFrame(122, config)
+    // Block 3 starts at 136s:
+    // Left round: 136..140 cueing (0 deg, hidden), 140..150 hold (-45 deg, shown), 150..153 centering (0 deg, hidden)
+    // Right round: 153..157 cueing (0 deg, hidden), 157..167 hold (+45 deg, shown), 167..170 centering (0 deg, hidden)
+    const cueLeft = evaluateRoutineFrame(138, config)
     expect(cueLeft.showReadingText).toBe(false)
     expect(cueLeft.cardTiltDeg).toBe(0)
 
-    const holdLeft = evaluateRoutineFrame(128, config)
+    const holdLeft = evaluateRoutineFrame(144, config)
     expect(holdLeft.showReadingText).toBe(true)
-    expect(holdLeft.cardTiltDeg).toBe(-16)
+    expect(holdLeft.cardTiltDeg).toBe(-45)
 
-    const centerLeft = evaluateRoutineFrame(136, config)
+    const centerLeft = evaluateRoutineFrame(151.5, config)
     expect(centerLeft.showReadingText).toBe(false)
     expect(centerLeft.cardTiltDeg).toBe(0)
 
-    const holdRight = evaluateRoutineFrame(144, config)
+    const cueRight = evaluateRoutineFrame(155, config)
+    expect(cueRight.showReadingText).toBe(false)
+    expect(cueRight.cardTiltDeg).toBe(0)
+
+    const holdRight = evaluateRoutineFrame(161, config)
     expect(holdRight.showReadingText).toBe(true)
-    expect(holdRight.cardTiltDeg).toBe(16)
+    expect(holdRight.cardTiltDeg).toBe(45)
+
+    const centerRight = evaluateRoutineFrame(168.5, config)
+    expect(centerRight.showReadingText).toBe(false)
+    expect(centerRight.cardTiltDeg).toBe(0)
   })
 
   it('uses contiguous newsIndex progression (0..7) across all stages without skipping indices', () => {
@@ -175,9 +187,9 @@ describe('computeSafeCardGeometry zero-clip rotated bounding box', () => {
   ]
   const presets: DisplayPreset[] = ['laptop', 'desktop', 'ultrawide']
   const anchors: CardAnchor[] = ['left', 'right', 'center', 'lower_center']
-  const angles = [0, 10, 12, 15, 18, 20]
+  const angles = [0, 10, 15, 20, 30, 45]
 
-  it('never clips card bounding box outside safe stage margins across all resolutions and 0-20 deg tilt', () => {
+  it('never clips card bounding box outside safe stage margins across all resolutions and 0-45 deg tilt', () => {
     for (const vp of stageViewports) {
       for (const displayPreset of presets) {
         for (const anchor of anchors) {

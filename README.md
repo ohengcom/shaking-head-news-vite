@@ -1,9 +1,9 @@
 # Shaking Head News · 摇头新闻（Cloudflare Workers · Desktop Neck Lab v2）
 
-面向桌面固定显示器的 **3 分钟循证颈眼微休息实验室**（Cloudflare Free Plan 高承载架构）：固定显示器外框不动，由视觉锚点与双视角矢量动作图引导慢转头、深层颈肌激活（下巴水平后缩 Chin Tuck + 肩胛后缩）与侧倾放松，**停稳后再呈现 0° 水平清晰简报**（中文每日 60s / 英文 BBC Top Stories + NPR 兜底），收尾以 **20 秒真离屏远眺 + 零资源 Web Audio 轻柔提示音** 形成护眼闭环，并内置 **10°–20° 经典静态倾斜对比模式**。
+面向桌面固定显示器的 **3 分钟循证颈眼微休息实验室**（Cloudflare Free Plan 高承载架构）：固定显示器外框不动，由中英双语 Web Speech 语音引导、视觉锚点与收下巴/肩胛骨生物力学示范动画引导慢转头、深层颈肌激活与 **±45° 侧倾阅读**（可随时在设置中调节 `10°–45°` 或切回 `0° 水平读`，移动转场中始终隐藏正文、停稳后再静态呈现每日 60s / BBC Top Stories 简报），收尾以 **20 秒真离屏远眺 + 零资源 Web Audio 提示音** 形成护眼闭环，底部常驻可自证的 **全程零摄像头隐私护盾**。
 
 - 线上实例：<https://sn.oheng.com>
-- 当前版本：`2026.12.30`（Desktop Neck Lab v2）
+- 当前版本：`2026.12.31`（Desktop Neck Lab v2）
 
 > **免责声明**：本应用基于 Mayo Clinic、Cleveland Clinic、NHS、AOA、OSHA、Cochrane 与 JOSPT 等公开权威健康指南提供日常办公微休息参考，非医疗器械，不构成医疗诊断或治疗建议。系统开启“减少动态效果（prefers-reduced-motion）”时自动关闭平滑位移与倾斜；如有疼痛、手麻或头晕请立即按 `Esc` 停止并参阅 `/guide` 红旗警示。
 
@@ -20,7 +20,7 @@
 
 ## 核心体验与主要路由
 
-- `/`：Desktop Neck Lab v2 `100dvh` 暖纸感全视口无滚动画布（单条 48px 顶栏 + 设置弹窗 + 今日简报抽屉 + `F` 一键真全屏 + `Space` 开始/暂停 + `Esc` 立即回正 + Document PiP 桌面微休小窗）
+- `/`：Desktop Neck Lab v2 `100dvh` 暖纸感全视口无滚动画布（单条极简顶栏 + 双语语音引导 + 收下巴/肩胛骨示范动画 + `±45°` 四条简报侧倾卡片 + 全宽零摄像头隐私核验页脚 + 设置弹窗 + 今日简报抽屉 + `F` 一键真全屏 + `Space` 开始/暂停 + `Esc` 立即回正 + Document PiP 桌面微休小窗）
 - `/guide`：中英双语《科学放松指南 / The Science Behind》（4 原则、4 禁忌、5 红旗、OSHA/AOA 工位自检、7 动作详解与 20 篇严格 HTTPS 官方文献）
 - `/about`：关于与三云架构对比（Vercel / Cloudflare / Google Cloud）
 - `GET /api/brief?lang=zh|en[&refresh=1]`：双语简报接口（`CF-Connecting-IP` 6次/60s 刷新限流 + 30s 冷却）

@@ -39,15 +39,17 @@ describe('lab-storage preferences, feel checks, and client brief cache', () => {
       classicTiltDeg: 99,
       displayPreset: 'ultrawide',
       soundEnabled: false,
+      voiceEnabled: false,
       block3Exercise: 'shoulder_shrug_drop',
       breakIntervalMinutes: 25,
     })
 
     const loaded = loadLabPrefs()
     expect(loaded.readingMode).toBe('classic_tilt')
-    expect(loaded.classicTiltDeg).toBe(20)
+    expect(loaded.classicTiltDeg).toBe(45)
     expect(loaded.displayPreset).toBe('ultrawide')
     expect(loaded.soundEnabled).toBe(false)
+    expect(loaded.voiceEnabled).toBe(false)
     expect(loaded.block3Exercise).toBe('shoulder_shrug_drop')
     expect(loaded.breakIntervalMinutes).toBe(25)
   })

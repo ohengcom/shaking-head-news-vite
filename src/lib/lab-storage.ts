@@ -17,7 +17,7 @@ import {
 import type { BriefApiResponse, BriefLanguage, Language } from '@/src/types/brief'
 
 export const LAB_STORAGE_KEYS = {
-  prefs: 'shn_cf_lab_prefs_v2',
+  prefs: 'shn_cf_lab_prefs_v3',
   feelChecks: 'shn_cf_lab_feel_checks_v2',
   lang: 'shn_cf_lang_v2',
   langExplicit: 'shn_cf_lang_explicit_v2',
@@ -29,15 +29,17 @@ export interface LabPrefs {
   classicTiltDeg: number
   displayPreset: DisplayPreset | null
   soundEnabled: boolean
+  voiceEnabled: boolean
   block3Exercise: ExerciseId
   breakIntervalMinutes: 25 | 30
 }
 
 export const DEFAULT_LAB_PREFS: LabPrefs = {
-  readingMode: 'scientific',
-  classicTiltDeg: 15,
+  readingMode: 'classic_tilt',
+  classicTiltDeg: 45,
   displayPreset: null,
   soundEnabled: true,
+  voiceEnabled: true,
   block3Exercise: 'lateral_flexion',
   breakIntervalMinutes: 30,
 }
@@ -96,7 +98,7 @@ export function loadLabPrefs(): LabPrefs {
     if (!raw) return { ...DEFAULT_LAB_PREFS }
     const parsed = JSON.parse(raw) as Partial<LabPrefs>
     const readingMode: ReadingMode =
-      parsed.readingMode === 'classic_tilt' ? 'classic_tilt' : 'scientific'
+      parsed.readingMode === 'scientific' ? 'scientific' : 'classic_tilt'
     const displayPreset: DisplayPreset | null =
       parsed.displayPreset === 'laptop' ||
       parsed.displayPreset === 'desktop' ||
@@ -110,13 +112,17 @@ export function loadLabPrefs(): LabPrefs {
           ? Math.round(parsed.classicTiltDeg)
           : DEFAULT_LAB_PREFS.classicTiltDeg,
         10,
-        20
+        45
       ),
       displayPreset,
       soundEnabled:
         typeof parsed.soundEnabled === 'boolean'
           ? parsed.soundEnabled
           : DEFAULT_LAB_PREFS.soundEnabled,
+      voiceEnabled:
+        typeof parsed.voiceEnabled === 'boolean'
+          ? parsed.voiceEnabled
+          : DEFAULT_LAB_PREFS.voiceEnabled,
       block3Exercise: parsed.block3Exercise
         ? sanitizeBlock3Exercise(parsed.block3Exercise)
         : DEFAULT_LAB_PREFS.block3Exercise,
