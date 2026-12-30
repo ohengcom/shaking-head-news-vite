@@ -1,181 +1,44 @@
-# Shaking Head News
+# Shaking Head News · 摇头新闻（Cloudflare Workers · Desktop Neck Lab v2）
 
-A tiny news reader that nudges you to break fixed reading posture with gentle page
-rotation.
+面向桌面固定显示器的 **3 分钟循证颈眼微休息实验室**（Cloudflare Free Plan 高承载架构）：固定显示器外框不动，由视觉锚点与双视角矢量动作图引导慢转头、深层颈肌激活（下巴水平后缩 Chin Tuck + 肩胛后缩）与侧倾放松，**停稳后再呈现 0° 水平清晰简报**（中文每日 60s / 英文 BBC Top Stories + NPR 兜底），收尾以 **20 秒真离屏远眺 + 零资源 Web Audio 轻柔提示音** 形成护眼闭环，并内置 **10°–20° 经典静态倾斜对比模式**。
 
-边看新闻，边用轻微页面旋转打断固定阅读姿势。
+- 线上实例：<https://sn.oheng.com>
+- 当前版本：`2026.12.30`（Desktop Neck Lab v2）
 
-[![CI](https://github.com/ohengcom/shaking-head-news-vite/actions/workflows/ci.yml/badge.svg)](https://github.com/ohengcom/shaking-head-news-vite/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
-[![Runtime](https://img.shields.io/badge/runtime-Cloudflare%20Workers-f38020)](https://workers.cloudflare.com/)
-[![Frontend](https://img.shields.io/badge/frontend-Vite%20%2B%20React-646cff)](https://vite.dev/)
-[![Version](https://img.shields.io/badge/version-2026.12.27-2563eb)](CHANGELOG.md)
+> **免责声明**：本应用基于 Mayo Clinic、Cleveland Clinic、NHS、AOA、OSHA、Cochrane 与 JOSPT 等公开权威健康指南提供日常办公微休息参考，非医疗器械，不构成医疗诊断或治疗建议。系统开启“减少动态效果（prefers-reduced-motion）”时自动关闭平滑位移与倾斜；如有疼痛、手麻或头晕请立即按 `Esc` 停止并参阅 `/guide` 红旗警示。
 
-[Live Demo](https://sn.oheng.com) · [Self-host](#self-host-in-5-minutes) ·
-[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+## 为什么这套架构能在 Cloudflare Free Plan 服务更多人
 
-![Shaking Head News home screen](docs/assets/home-screenshot.png)
+- **静态页面与资源 0 Worker 请求（免费不限量）**：[cloudflare.config.ts](./cloudflare.config.ts) 中 `assets.runWorkerFirst` 仅匹配 `["/api/*"]`，`/`、`/guide`、`/about` 及所有 JS/CSS/字体/图标全部由 Workers Static Assets 直接边缘分发，**零 Worker 请求消耗**。
+- **零登录、零数据库、零广告包袱**：移除旧版 Better Auth、Durable Objects、KV 用户存储、Pro 开关与 AdSense，彻底消除每次首屏 `/api/auth/get-session` 消耗，全部个人偏好与无焦虑本机体感记录存于浏览器 `localStorage`。
+- **三级缓存把 `/api/brief` 压到每用户每日 ≤ 1 次 Worker 请求**：
+  1. 浏览器 `localStorage` 缓存（中文 60s 按上海自然日 / 6h 有效；英文 BBC/NPR 30 分钟有效）——重复打开、全屏切换、全天多轮微休息均为 **0 次 Worker 请求**；
+  2. 浏览器 HTTP 缓存（`public, max-age=900, s-maxage=1800, stale-while-revalidate=3600`）；
+  3. Cloudflare Edge Cache API（基于真实请求域名）+ Isolate 内存缓存（含 1 小时陈旧兜底与 single-flight 并发合并）。
+- **自托管 `60s` Service Binding**：中文 60s 简报优先走同账号内部 `SIXTY_S_API` Service Binding（零公网 TLS/DNS 延迟），异常时自动静默回退 `jsDelivr` / `GitHub Raw` 静态镜像；英文简报经严格 HTTPS SSRF 校验拉取 BBC Top Stories RSS 并静默回退 NPR Top News RSS。
+- **预估免费容量**：100,000 次/天 Workers Free Plan 配额可稳定服务约 **8–10 万日活用户（DAU）**，完全无需绑卡。
 
-## Why It Exists
+## 核心体验与主要路由
 
-Shaking Head News turns a common habit, reading news while sitting still, into a
-low-friction posture break:
+- `/`：Desktop Neck Lab v2 `100dvh` 暖纸感全视口无滚动画布（单条 48px 顶栏 + 设置弹窗 + 今日简报抽屉 + `F` 一键真全屏 + `Space` 开始/暂停 + `Esc` 立即回正 + Document PiP 桌面微休小窗）
+- `/guide`：中英双语《科学放松指南 / The Science Behind》（4 原则、4 禁忌、5 红旗、OSHA/AOA 工位自检、7 动作详解与 20 篇严格 HTTPS 官方文献）
+- `/about`：关于与三云架构对比（Vercel / Cloudflare / Google Cloud）
+- `GET /api/brief?lang=zh|en[&refresh=1]`：双语简报接口（`CF-Connecting-IP` 6次/60s 刷新限流 + 30s 冷却）
+- `GET /api/healthz`：健康检查接口
 
-- the reading area tilts or rotates gently at configurable intervals
-- daily brief, IT news, hot lists, and custom RSS feeds live in one place
-- OPML import/export makes it practical for self-hosted personal feeds
-- settings, RSS sources, and reading stats live in per-user SQLite Durable Objects (with Cloudflare KV fallback/import)
-
-It is not a medical or treatment tool. The product language is intentionally scoped to
-posture breaks, gentle movement prompts, and reducing long stretches of fixed-position
-reading.
-
-## Feature Highlights
-
-- Daily brief and IT news aggregation
-- Cached home feed data can be inlined into the initial Cloudflare HTML response for faster first paint
-- High-fidelity skeleton placeholder loading before feed data is hydrated
-- Custom RSS sources and OPML import/export in the self-hosted Pro preview mode, with SSRF protection against internal/reserved networks
-- Floating rotation quick bar with one-click pause, angle leveling, and `Space` keyboard shortcut
-- Configurable rotation mode, interval, visible minimum angle, font size, and layout density
-- Reading activity stats and reminder prompts
-- Chinese and English UI with self-hosted typography (`@fontsource/manrope`)
-- Light/dark/system themes
-- PWA web app manifest, robots.txt, sitemap.xml, and static asset security headers (`_headers`)
-- Cloudflare-native API runtime with Hono, KV, Cache API, and Worker-first home HTML handling
-- React Router 7 Data Router route modules with lazy page loading and route-level error handling
-- Vitest unit tests, Playwright E2E tests, Knip unused-code scanning, and CI
-
-The Pro mode in this repository is a self-hosted feature preview. It does not include
-billing. Deployers can wire it to their own entitlement system, keep the preview toggle,
-or remove the gated features.
-
-## Tech Stack
-
-- Frontend: Vite 8, React 19, React Router 7 Data Router
-- Edge API: Cloudflare Workers + Hono
-- Auth: Better Auth
-- Storage: Cloudflare Durable Objects (SQLite) + Cloudflare KV
-- State: Zustand
-- UI: Tailwind CSS 4, Radix UI, Framer Motion (LazyMotion), lucide-react
-- Validation: Zod
-- Tests: Vitest + Playwright
-- Deployment: Wrangler + GitHub Actions
-
-## Self-host In 5 Minutes
-
-Prerequisites:
-
-- Node.js 22+
-- npm 11.11+
-- A Cloudflare account with Wrangler authenticated
+## 本地开发与验证
 
 ```bash
-npm install
-cp .env.example .env.local
+npm ci
+npm run dev            # 启动 Vite + @cloudflare/vite-plugin v2 本地开发（端口 3001）
+npm run check          # lint + type-check + 单元测试 + workerd Worker 测试 + 生产构建
+npm run lint:unused    # Knip 死代码与未用依赖扫描
+npm run deploy:dry-run # 验证 .cloudflare/output 预构建部署产物（无需登录）
+npm run deploy         # 通过 cf CLI 部署到 Cloudflare Workers
 ```
 
-Generate a local auth secret:
-
-```bash
-openssl rand -hex 32
-```
-
-Set the minimum local variables:
-
-```env
-BETTER_AUTH_URL=http://localhost:3001
-BETTER_AUTH_SECRET=<your-generated-secret>
-```
-
-Create KV namespaces for production and preview:
-
-```bash
-npx wrangler kv namespace create APP_SETTINGS_KV
-npx wrangler kv namespace create APP_SETTINGS_KV --preview
-```
-
-Copy the generated `id` and `preview_id` into `wrangler.jsonc`, then refresh Worker
-types:
-
-```bash
-npm run types:worker
-```
-
-Run locally:
-
-```bash
-npm run dev
-```
-
-Deploy:
-
-```bash
-npx wrangler whoami
-npm run check
-npm run deploy
-```
-
-For OAuth providers, add the relevant IDs to `.env.local` and store private values with
-`wrangler secret put` before deploying.
-
-## Project Layout
-
-- `src/main.tsx`: browser entry
-- `src/app/App.tsx`: SPA shell and React Router Data Router route config
-- `src/styles/globals.css`: shared styles
-- `worker/index.ts`: Cloudflare Worker routes, home HTML feed snapshot injection, and API cache handling
-- `.github/workflows/deploy-60s-worker.yml`: builds and deploys the standalone full `vikiboss/60s` (`60s`) Worker bound via Cloudflare Service Binding (`SIXTY_S_API`)
-- `components/`: shared UI and feature components
-- `lib/actions/`: Worker-side business logic
-- `lib/api/*-client.ts`: browser fetch wrappers for Worker APIs
-- `lib/i18n.ts`, `lib/router.ts`, `lib/link.tsx`: local browser runtime helpers
-- `wrangler.jsonc`: Worker, assets, KV, routing, and observability config
-- `worker-configuration.d.ts`: generated Worker binding types
-
-Runtime: `Vite SPA + Cloudflare Worker`.
-
-## Common Commands
-
-- `npm run dev`: start local development
-- `npm run check`: lint, type-check, unit tests, Worker tests, and production build
-- `npm run test:workers`: run Cloudflare Vitest pool tests for the Worker
-- `npm run test:e2e:smoke`: run Chromium smoke tests
-- `npm run lint:unused`: scan unused files, dependencies, unresolved imports, and duplicates
-- `npm run types:worker`: regenerate Worker binding types
-- `npm run deploy`: build and deploy with Wrangler
-- `npm run clean`: remove local build and test output
-
-## Docs
-
-- [Setup](docs/SETUP.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Testing](docs/TESTING.md)
-- [Quick Test Checklist](docs/QUICK_TEST_CHECKLIST.md)
-- [Current Test Plan](docs/CURRENT_TEST_PLAN.md)
-- [Deployment](docs/DEPLOYMENT.md)
-- [Cloudflare Deployment](docs/CLOUDFLARE_DEPLOYMENT.md)
-- [Monitoring Quick Start](docs/MONITORING_QUICK_START.md)
-- [Known Issues](docs/KNOWN_ISSUES.md)
-- [Security Policy](SECURITY.md)
-
-## Good First Issues
-
-Useful contribution areas:
-
-- Add more RSS parser edge-case fixtures
-- Improve OPML import validation and error messages
-- Add an accessibility pass for reduced motion and keyboard navigation
-- Document more Cloudflare deployment variants
-- Add screenshots for RSS management, settings, and stats pages
-- Expand Playwright coverage for language switching and RSS flows
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [ROADMAP.md](ROADMAP.md).
-
-## Credits
-
-- News API source: [vikiboss/60s](https://github.com/vikiboss/60s)
+更多架构与部署细节见 [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) 与 [docs/CLOUDFLARE_DEPLOYMENT.md](./docs/CLOUDFLARE_DEPLOYMENT.md)。
 
 ## License
 
-MPL-2.0
+MPL-2.0（热榜/60s 解析思路参考 MIT 协议开源项目 [vikiboss/60s](https://github.com/vikiboss/60s)）。

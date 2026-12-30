@@ -7,6 +7,24 @@ Release versions use the date-based `YYYY.M.D` format.
 
 ## [Unreleased]
 
+## [2026.12.30] - 2026-12-30 (Desktop Neck Lab v2 · Cloudflare Free Plan Scale Rebuild)
+
+### Added
+
+- **Desktop Neck Lab v2 (`/`)**: Full-viewport `100dvh` Zen Editorial fixed-reference 3-minute neck & eye micro-break studio (`prep` → gentle left/right neck turns → Chin Tuck & scapular retraction with breathing halo → swappable stage 4 release drill → 20s true eyes-off-screen far gaze → local Feel Check), multi-item settled reading cards, `0° Level` vs `10°–20° Classic Tilt` static comparison mode (with zero transform animation while reading text is visible), `F` fullscreen mode, zero-asset Web Audio chimes, and Document PiP floating reminder companion (with 25m / 30m selector and active-break countdown pause).
+- **Bilingual Science Guide (`/guide`)**: Complete zh/en 7-exercise reference library, 4 intentionally excluded high-risk movements, 5 red-flag warnings (`#red-flags`), OSHA/AOA desk ergonomics checklist, and 20 deduplicated strict-HTTPS official clinical references.
+- **High-Capacity Bilingual Brief API (`GET /api/brief?lang=zh|en`) & Health Check (`GET /api/healthz`)**: Serves Chinese daily 60s brief via `SIXTY_S_API` Service Binding with automatic `jsDelivr` / `GitHub Raw` static mirror fallbacks, and English BBC Top Stories RSS with silent NPR Top News RSS fallback through HTTPS SSRF validation and bounded streaming XML parsing.
+
+### Changed
+
+- **Cloudflare CLI (`cf`) & `@cloudflare/vite-plugin` v2 Full Migration**: Migrated from `wrangler.jsonc` / `wrangler` to official Cloudflare CLI (`cf@^1.4.0`), typed `cloudflare.config.ts`, and `@cloudflare/vite-plugin@^2.0.0` (`.cloudflare/output` prebuilt deployment); updated CI/CD workflows to `npx cf deploy --prebuilt`.
+- **Cloudflare Free Plan Scale Architecture**: Narrowed `assets.runWorkerFirst` to `['/api/*']` so `/`, `/guide`, `/about`, and all assets consume **0 Worker requests** (free & unlimited); added 3-tier brief caching (browser `localStorage` daily/TTL cache + HTTP `Cache-Control` + real-origin Cloudflare Edge Cache API + isolate single-flight cache), `CF-Connecting-IP` refresh rate limiting, 30s per-lang refresh cooldown, `workersDev: false`, and tuned `observability.headSamplingRate` to `0.25`.
+- **Lean Runtime & CI/Deploy Simplification**: Dropped `better-auth`, `framer-motion`, `zustand`, `zod`, `wrangler`, and unused Radix primitives; simplified `.github/workflows/deploy-cloudflare-workers.yml` to require only `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+### Removed
+
+- Retired Wrangler (`wrangler.jsonc`, `worker-configuration.d.ts`), Better Auth OAuth, `UserCoordination` SQLite Durable Object (`exports.durableObject({ state: 'deleted' })` tombstone), `APP_SETTINGS_KV` binding, Pro preview gating, legacy hot-list/RSS/OPML/stats routes, Google AdSense, `/ads.txt`, and footer ICP line.
+
 ## [2026.12.27] - 2026-12-27
 
 ### Added

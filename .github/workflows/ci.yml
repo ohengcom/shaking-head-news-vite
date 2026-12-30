@@ -10,7 +10,6 @@ on:
       - main
       - develop
 
-# Cancel in-progress runs for the same workflow and branch
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -18,9 +17,9 @@ concurrency:
 env:
   NODE_VERSION: '22'
   NPM_VERSION: '11.11.1'
+  CF_SEND_TELEMETRY: 'false'
 
 jobs:
-  # Job 1: Lint and Format Check
   lint:
     name: Lint, Format & Unused Code
     runs-on: ubuntu-latest
@@ -52,7 +51,6 @@ jobs:
       - name: Scan for unused code
         run: npm run lint:unused
 
-  # Job 2: Type Check
   type-check:
     name: TypeScript Type Check
     runs-on: ubuntu-latest
@@ -76,9 +74,8 @@ jobs:
       - name: Run type check
         run: npm run type-check
 
-  # Job 3: Unit Tests
   test:
-    name: Unit & Integration Tests
+    name: Unit Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -97,28 +94,8 @@ jobs:
       - name: Install dependencies
         run: npm ci --include=dev --include=optional
 
-      - name: Run tests with coverage
-        run: |
-          set -euo pipefail
-          set +e
-          test_output="$(npm run test:coverage 2>&1)"
-          test_code=$?
-          set -e
-
-          if [ "$test_code" -ne 0 ]; then
-            echo "$test_output"
-            test_snippet="$(printf '%s\n' "$test_output" | head -n 25 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"
-            echo "::error title=Run tests with coverage failed::$test_snippet"
-            exit "$test_code"
-          fi
-
-          echo "$test_output"
-        env:
-          # Mock environment variables for tests
-          BETTER_AUTH_URL: http://localhost:3001
-          BETTER_AUTH_SECRET: test-secret
-          GOOGLE_CLIENT_ID: test-client-id
-          GOOGLE_CLIENT_SECRET: test-client-secret
+      - name: Run unit tests with coverage
+        run: npm run test:coverage
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v6
@@ -130,7 +107,6 @@ jobs:
           fail_ci_if_error: false
           verbose: true
 
-  # Job 4: Worker Tests (Cloudflare Vitest pool)
   worker-test:
     name: Worker Tests (Cloudflare Pool)
     runs-on: ubuntu-latest
@@ -154,7 +130,6 @@ jobs:
       - name: Run Worker tests
         run: npm run test:workers
 
-  # Job 5: E2E Tests
   e2e:
     name: E2E Tests (Playwright)
     runs-on: ubuntu-latest
@@ -179,28 +154,8 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      - name: Run E2E tests
-        run: |
-          set -euo pipefail
-          set +e
-          e2e_output="$(npm run test:e2e:smoke 2>&1)"
-          e2e_code=$?
-          set -e
-
-          if [ "$e2e_code" -ne 0 ]; then
-            echo "$e2e_output"
-            e2e_snippet="$(printf '%s\n' "$e2e_output" | head -n 25 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"
-            echo "::error title=Run E2E tests failed::$e2e_snippet"
-            exit "$e2e_code"
-          fi
-
-          echo "$e2e_output"
-        env:
-          # Mock environment variables for E2E tests
-          BETTER_AUTH_URL: http://localhost:3001
-          BETTER_AUTH_SECRET: test-secret
-          GOOGLE_CLIENT_ID: test-client-id
-          GOOGLE_CLIENT_SECRET: test-client-secret
+      - name: Run E2E smoke tests
+        run: npm run test:e2e:smoke
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
@@ -210,9 +165,8 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
-  # Job 6: Build
   build:
-    name: Build Application
+    name: Build & cf Deploy Dry-Run
     runs-on: ubuntu-latest
     needs: [lint, type-check, test, worker-test]
 
@@ -232,37 +186,16 @@ jobs:
       - name: Install dependencies
         run: npm ci --include=dev --include=optional
 
-      - name: Build application
-        run: |
-          set -euo pipefail
-          set +e
-          build_output="$(npm run build 2>&1)"
-          build_code=$?
-          set -e
+      - name: Build application and validate cf deployment output
+        run: npm run deploy:dry-run
 
-          if [ "$build_code" -ne 0 ]; then
-            echo "$build_output"
-            build_snippet="$(printf '%s\n' "$build_output" | head -n 25 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"
-            echo "::error title=Build application failed::$build_snippet"
-            exit "$build_code"
-          fi
-
-          echo "$build_output"
-        env:
-          # Required for build
-          BETTER_AUTH_URL: https://example.com
-          BETTER_AUTH_SECRET: build-secret
-          GOOGLE_CLIENT_ID: build-client-id
-          GOOGLE_CLIENT_SECRET: build-client-secret
-
-      - name: Upload build artifacts
+      - name: Upload Cloudflare Build Output
         uses: actions/upload-artifact@v7
         with:
-          name: build-output
-          path: dist/
+          name: cloudflare-build-output
+          path: .cloudflare/output/
           retention-days: 7
 
-  # Job 7: Security Audit
   security:
     name: Security Audit
     runs-on: ubuntu-latest
@@ -284,13 +217,8 @@ jobs:
         run: npm ci --include=dev --include=optional
 
       - name: Audit production dependencies (blocking)
-        # Anything that ships to users must not have known high/critical issues.
         run: npm audit --omit=dev --audit-level=high
 
       - name: Audit dev dependencies (advisory)
-        # Dev-only tooling vulnerabilities are reported but do not block, so a
-        # transitive advisory in a linter cannot freeze delivery. Fixing them
-        # must never require `npm audit fix --force` (that downgrades packages).
         run: npm audit --audit-level=high
         continue-on-error: true
-

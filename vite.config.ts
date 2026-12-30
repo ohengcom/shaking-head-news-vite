@@ -21,7 +21,7 @@ export default defineConfig({
                 },
                 {
                   name: 'ui-vendor',
-                  test: /node_modules[\\/](@radix-ui|framer-motion|lucide-react)[\\/]/,
+                  test: /node_modules[\\/](@radix-ui|lucide-react)[\\/]/,
                   priority: 2,
                 },
                 {

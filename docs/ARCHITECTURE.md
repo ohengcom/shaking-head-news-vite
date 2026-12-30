@@ -2,66 +2,35 @@
 
 ## Runtime Model
 
-- Client: Vite SPA rendered in the browser with React Router 7 Data Router
-- API: Cloudflare Worker powered by Hono
-- Upstream Hot Lists & AI/IT News: Standalone self-hosted full `vikiboss/60s` (`60s`) Worker called via Cloudflare Service Binding (`SIXTY_S_API`), with optional `HOT_LIST_API_BASE_URL` override
-- Persistence: Per-user SQLite Durable Objects (`USER_COORDINATION`) with lazy legacy KV (`APP_SETTINGS_KV`) import and fallback
-- Auth: Better Auth mounted at `/api/auth/*` (using bounded Durable Object shards for secondary storage)
-- Observability: Cloudflare Workers observability enabled in `wrangler.jsonc`
+- **Client**: Vite 8 SPA with React 19, React Router 7 Data Router, and Tailwind CSS 4 (Zen Editorial Paper/Ink tokens)
+- **Static Delivery**: Cloudflare Workers Static Assets (built via `@cloudflare/vite-plugin@2` into `.cloudflare/output`) with `notFoundHandling: 'single-page-application'` and `runWorkerFirst: ['/api/*']` — **zero Worker requests** for `/`, `/guide`, `/about`, and all static assets
+- **Edge API**: Ultra-lean Hono Worker (`worker/index.ts`) exposing only `GET /api/brief?lang=zh|en` and `GET /api/healthz`
+- **Upstream Briefs**:
+  - `zh`: Self-hosted `60s` Worker via Cloudflare Service Binding (`SIXTY_S_API`) with optional external URL override and silent static mirror fallback (`jsDelivr` → `GitHub Raw`, Shanghai date offsets `0/-1/-2`)
+  - `en`: BBC Top Stories RSS with silent fallback to NPR Top News RSS through `worker/safe-fetch.ts` (HTTPS-only SSRF validation) and bounded `1 MiB` streaming XML parsing (`worker/rss.ts`)
+- **User State**: 100% browser `localStorage` (`src/lib/lab-storage.ts`) — lab preferences, 40-entry Feel Check comfort log, language/theme preferences, and client-side brief cache. Zero authentication, zero KV, zero Durable Objects, zero ads.
 
-## Request Flow
+## Three-Tier Brief Caching (Cloudflare Free Plan Scaling)
 
-1. Cloudflare routes `/` through the Worker first via `assets.run_worker_first`.
-2. The Worker fetches the SPA HTML from the `ASSETS` binding.
-3. If a valid home feed snapshot exists in Cache API, the Worker injects it as `window.__HOME_FEED__` before returning HTML.
-4. React Router Data Router handles client-side navigation, lazy route modules, protected route wrappers, and route-level error boundaries after hydration.
-5. API calls go to Worker endpoints under `/api/*`.
-6. Worker routes delegate to shared logic in `lib/actions/*`.
-7. Persistent settings, stats, and Pro-only custom RSS state are colocated in each user's `UserCoordination` SQLite Durable Object, collapsing 30-day statistics reads into a single batched RPC query and consuming zero daily KV write quota in steady state.
-
-## Home Feed Cache
-
-The public home feed is exposed at `/api/feed/home?locale=zh|en`. The Worker stores successful responses in Cloudflare Cache API for one hour with stale-while-revalidate metadata. The browser first checks the inline `window.__HOME_FEED__` snapshot for the active locale and only calls the API when the snapshot is missing, stale for the requested locale, or invalid.
-
-Cache API is edge-local, so a cold region can return static HTML while the Worker warms the feed cache in the background.
+1. **Browser `localStorage` Cache** (`src/lib/brief-client.ts`):
+   - `zh` 60s brief is cached per Shanghai calendar day (up to 6 hours)
+   - `en` BBC/NPR brief is cached for 30 minutes
+   - Repeat page loads, fullscreen toggles, and multiple 3-minute micro-breaks per day trigger **0 Worker requests**
+2. **Browser HTTP Cache** (`Cache-Control`):
+   - Primary upstream responses emit `public, max-age=900, s-maxage=1800, stale-while-revalidate=3600`
+   - Healthy mirror fallbacks (`jsdelivr`, `github-raw`, `npr-rss`) emit `public, max-age=300, s-maxage=600, stale-while-revalidate=1800`
+3. **Cloudflare Edge Cache API + Isolate Memory Cache**:
+   - Keyed by real request origin (`https://<host>/api/brief?lang=zh|en`) and written asynchronously via `ctx.waitUntil`
+   - Isolate LRU cache carries a 1-hour stale-while-error grace window and in-flight single-flight deduplication
 
 ## Project Layout
 
-- `src/`: active browser runtime, routes, providers, and Vite entrypoints
-- `src/app/App.tsx`: SPA shell plus the React Router Data Router configuration
-- `src/styles/globals.css`: active shared stylesheet for the SPA
-- `worker/`: Cloudflare Worker entry and HTTP routing
-- `.github/workflows/deploy-60s-worker.yml`: builds and deploys the standalone full `vikiboss/60s` (`60s`) Worker bound via `SIXTY_S_API`
-- `worker-configuration.d.ts`: generated Worker binding types from `wrangler types`
-- `components/`: shared UI and feature components used by the SPA
-- `lib/actions/`: Worker-side business logic
-- `lib/api/*-client.ts`: browser fetch wrappers for Worker APIs
-- `lib/server/`: request-context and Worker environment helpers
-- `lib/i18n.ts`: local i18n bridge for the active runtime
-- `lib/router.ts`: local router helpers built on top of React Router
-- `lib/link.tsx`: local link wrapper used by shared components
-
-## Routing
-
-The browser entry creates a single `createBrowserRouter` instance outside the React tree and
-renders it with `RouterProvider`. Page routes are lazy-loaded through route modules, while the
-shared app shell keeps layout, providers, and posture-rotation behavior centralized.
-
-Settings, stats, and RSS routes still use the local `RequireAuth` wrapper so the product's current
-client-side sign-in flow stays unchanged.
-
-## Design Intent
-
-This repository has a single production runtime: `Vite + React Router + Cloudflare Worker`.
-Shared code depends on local runtime modules directly so the deployment target stays obvious to
-contributors.
-
-## Worker Types
-
-Worker bindings are generated with:
-
-```bash
-npm run types:worker
-```
-
-Regenerate this file after changing `wrangler.jsonc` or `.env.example`.
+- `cloudflare.config.ts`: Typed Cloudflare CLI (`cf`) Worker, route, binding, and asset configuration
+- `src/data/authority-exercises.ts`: Verified bilingual 7-drill clinical dataset & 20 HTTPS citations
+- `src/lib/routine-engine.ts`: Pure 173-second deterministic state machine & rotated zero-clip geometry
+- `src/lib/lab-storage.ts` & `src/lib/brief-client.ts`: Local preferences, Feel Check log, and client brief cache
+- `src/lib/sound-cues.ts` & `src/lib/pip-companion.ts`: Zero-asset Web Audio chimes & Document PiP timer
+- `src/components/lab/`: `NeckLabStage`, `PostureFigureSvg`, `SourceCitationDialog`
+- `src/components/guide/` & `src/components/about/`: `/guide` and `/about` views
+- `worker/`: `index.ts`, `brief.ts`, `rss.ts`, `safe-fetch.ts`, `rate-limit.ts`
+- `tests/unit/`, `tests/worker/`, `tests/e2e/`: Unit, real `workerd`, and Playwright smoke tests

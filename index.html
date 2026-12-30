@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Read daily news with gentle posture-break prompts powered by Vite, React, Hono, and Cloudflare Workers."
+      content="Desktop Neck Lab v2 — 面向桌面固定显示器的 3 分钟循证颈眼微休息实验室，由 Cloudflare Workers 与静态资源边缘驱动。"
     />
-    <meta property="og:title" content="Shaking Head News" />
+    <meta property="og:title" content="摇头新闻 · Desktop Neck Lab" />
     <meta
       property="og:description"
-      content="A tiny news reader that nudges you to break fixed reading posture with gentle page rotation."
+      content="3-minute evidence-based desktop neck & eye micro-break studio powered by Cloudflare Workers Free Plan."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://sn.oheng.com" />
@@ -19,18 +19,14 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://sn.oheng.com/og-image.png" />
-    <link rel="icon" type="image/png" href="/icons/ytkxw.png" />
-    <link rel="shortcut icon" type="image/png" href="/icons/ytkxw.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="alternate icon" type="image/png" href="/icons/ytkxw.png" />
     <link rel="apple-touch-icon" href="/icons/ytkxw.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8fafc" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f172a" />
-    <title>Shaking Head News</title>
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8F7F3" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121417" />
+    <title>摇头新闻 · Desktop Neck Lab</title>
     <script>
-      // Apply the persisted theme before first paint to avoid a light-mode
-      // flash for dark-mode users. Mirrors ThemeProvider semantics:
-      // localStorage 'theme' ('light' | 'dark' | 'system'), system follows
-      // prefers-color-scheme, and only the 'dark' class is required.
       ;(function () {
         try {
           var stored = localStorage.getItem('theme')
@@ -44,7 +40,7 @@
             document.documentElement.classList.add('dark')
           }
         } catch (error) {
-          /* localStorage can be unavailable; fall back to light theme */
+          /* localStorage unavailable; fall back to light theme */
         }
       })()
     </script>

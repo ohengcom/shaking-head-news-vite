@@ -16,32 +16,18 @@ permissions:
 env:
   NODE_VERSION: '22'
   NPM_VERSION: '11.11.1'
+  CF_SEND_TELEMETRY: 'false'
 
 jobs:
   deploy:
-    name: Deploy (Vite -> Workers)
+    name: Deploy (Vite -> cf CLI)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     environment:
       name: production
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      BETTER_AUTH_URL: https://sn.oheng.com
-      BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
-      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-      AUTH_MICROSOFT_ENTRA_ID_ID: ${{ secrets.AUTH_MICROSOFT_ENTRA_ID_ID }}
-      AUTH_MICROSOFT_ENTRA_ID_SECRET: ${{ secrets.AUTH_MICROSOFT_ENTRA_ID_SECRET }}
-      AUTH_MICROSOFT_ENTRA_ID_TENANT_ID: ${{ secrets.AUTH_MICROSOFT_ENTRA_ID_TENANT_ID }}
-      NEWS_API_BASE_URL: ${{ secrets.NEWS_API_BASE_URL }}
-      HOT_LIST_API_BASE_URL: ${{ secrets.HOT_LIST_API_BASE_URL }}
-      VITE_LOG_LEVEL: ${{ secrets.VITE_LOG_LEVEL }}
-      VITE_ADSENSE_CLIENT_ID: ${{ secrets.VITE_ADSENSE_CLIENT_ID }}
-      VITE_ADSENSE_SLOT_SIDEBAR: ${{ secrets.VITE_ADSENSE_SLOT_SIDEBAR }}
-      VITE_ADSENSE_SLOT_HEADER: ${{ secrets.VITE_ADSENSE_SLOT_HEADER }}
-      VITE_ADSENSE_SLOT_FOOTER: ${{ secrets.VITE_ADSENSE_SLOT_FOOTER }}
-      VITE_ADSENSE_SLOT_INLINE: ${{ secrets.VITE_ADSENSE_SLOT_INLINE }}
 
     steps:
       - name: Checkout
@@ -51,7 +37,7 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+          cache: 'npm'
 
       - name: Setup npm
         run: npm install --global npm@${{ env.NPM_VERSION }}
@@ -69,79 +55,12 @@ jobs:
             echo "Missing secret: CLOUDFLARE_ACCOUNT_ID"
             exit 1
           fi
-          if [ -z "$BETTER_AUTH_URL" ]; then
-            echo "Missing secret: BETTER_AUTH_URL"
-            exit 1
-          fi
-          if [ -z "$BETTER_AUTH_SECRET" ]; then
-            echo "Missing secret: BETTER_AUTH_SECRET"
-            exit 1
-          fi
 
-          if [ -z "$VITE_ADSENSE_CLIENT_ID" ]; then
-            echo "Warning: VITE_ADSENSE_CLIENT_ID is empty; build will fall back to the default publisher id"
-          fi
+      - name: Validate and build Vite + Cloudflare output
+        run: npm run check
 
-          if [ -z "$VITE_ADSENSE_SLOT_SIDEBAR" ] && \
-             [ -z "$VITE_ADSENSE_SLOT_HEADER" ] && \
-             [ -z "$VITE_ADSENSE_SLOT_FOOTER" ] && \
-             [ -z "$VITE_ADSENSE_SLOT_INLINE" ]; then
-            echo "Warning: all VITE_ADSENSE_SLOT_* secrets are empty; ad slots will remain disabled until configured"
-          fi
+      - name: Dry-run prebuilt cf deploy
+        run: npx cf deploy --prebuilt --dry-run
 
-      - name: Validate and build Vite output
-        run: |
-          set -euo pipefail
-          set +e
-          build_output="$(npm run check 2>&1)"
-          build_code=$?
-          set -e
-
-          if [ "$build_code" -ne 0 ]; then
-            echo "$build_output"
-            build_snippet="$(printf '%s\n' "$build_output" | head -n 25 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')"
-            echo "::error title=Validation/build failed::$build_snippet"
-            exit "$build_code"
-          fi
-
-          echo "$build_output"
-
-      - name: Deploy to Cloudflare Workers and sync runtime bindings atomically
-        run: |
-          set -euo pipefail
-
-          # Apply pending Durable Object SQLite migrations and deploy built Worker + static assets.
-          npx wrangler deploy
-
-          # Atomically sync all configured Worker runtime environment values/secrets in a single deployment.
-          SECRETS_FILE="$(mktemp "${RUNNER_TEMP:-/tmp}/worker-secrets.XXXXXX.json")"
-          trap 'rm -f "$SECRETS_FILE"' EXIT
-
-          node --input-type=module - "$SECRETS_FILE" <<'EOF'
-          import { writeFileSync } from 'node:fs'
-
-          const targetPath = process.argv[2]
-          const runtimeKeys = [
-            'BETTER_AUTH_URL',
-            'BETTER_AUTH_SECRET',
-            'GOOGLE_CLIENT_ID',
-            'GOOGLE_CLIENT_SECRET',
-            'AUTH_MICROSOFT_ENTRA_ID_ID',
-            'AUTH_MICROSOFT_ENTRA_ID_SECRET',
-            'AUTH_MICROSOFT_ENTRA_ID_TENANT_ID',
-            'NEWS_API_BASE_URL',
-            'HOT_LIST_API_BASE_URL',
-          ]
-
-          const payload = {}
-          for (const key of runtimeKeys) {
-            const value = process.env[key]?.trim()
-            if (value) {
-              payload[key] = value
-            }
-          }
-
-          writeFileSync(targetPath, JSON.stringify(payload), { mode: 0o600 })
-          EOF
-
-          npx wrangler secret bulk "$SECRETS_FILE"
+      - name: Deploy to Cloudflare Workers via cf CLI
+        run: npx cf deploy --prebuilt --force

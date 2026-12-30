@@ -4,9 +4,6 @@ import { cloudflareTest } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
-
-// Keep the Vitest cache out of the OneDrive-synced workspace on Windows.
-// Non-Windows environments (CI) use the default cache location.
 const isWindows = process.platform === 'win32'
 
 export default defineConfig({
@@ -14,54 +11,29 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       main: './worker/index.ts',
-      wrangler: {
-        configPath: './wrangler.jsonc',
-      },
       miniflare: {
+        compatibilityDate: '2026-12-30',
         serviceBindings: {
           SIXTY_S_API: (request: Request) => {
             const { pathname } = new URL(request.url)
 
-            if (pathname === '/v3/ai-news') {
+            if (pathname === '/v3/60s') {
               return Response.json({
-                date: '2026-12-27',
+                date: '2026-12-30',
+                dayOfWeek: '星期三',
+                lunarDate: '丙午年十一月廿二',
+                tip: '每半小时做一次 3 分钟温和微休息，护颈又护眼。',
+                url: 'https://60s.oheng.com/v3/60s',
                 news: [
-                  {
-                    title: 'Sample AI Brief',
-                    description: 'Deterministic AI news fixture for Worker tests',
-                    url: 'https://example.com/ai-1',
-                    source: 'AI-Bot',
-                    date: '2026-12-27',
-                  },
+                  '1、多地推进冬季供暖与电网保供，保障居民温暖过冬',
+                  '2. 我国新建高速铁路运营里程持续刷新纪录',
+                  '3、国产大飞机航线网络进一步拓展至更多国内枢纽机场',
+                  '4. 人工智能与开源硬件生态在工业场景加速落地',
                 ],
               })
             }
 
-            if (pathname === '/v3/history') {
-              return Response.json({
-                date: '2026-12-27',
-                month: '12',
-                day: '27',
-                items: [
-                  {
-                    title: 'Sample History Event',
-                    year: '1999',
-                    type: 'event',
-                    description: 'Historical fixture',
-                    url: 'https://example.com/history-1',
-                  },
-                ],
-              })
-            }
-
-            return Response.json([
-              {
-                id: 'fixture-1',
-                title: `Sample item for ${pathname}`,
-                hot: '12.3w',
-                url: `https://example.com${pathname}`,
-              },
-            ])
+            return new Response('Not Found', { status: 404 })
           },
         },
       },
