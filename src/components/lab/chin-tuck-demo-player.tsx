@@ -1,4 +1,6 @@
 import { CheckCircle2, Wind, XCircle } from 'lucide-react'
+import { MotionDemoPlayer } from '@/src/components/lab/motion-demo-player'
+import { MOTION_DEMOS, computeMotionRatio } from '@/src/lib/motion-demos'
 import type { BreathPhase } from '@/src/lib/routine-engine'
 import { cn } from '@/src/lib/utils'
 import type { Language } from '@/src/types/brief'
@@ -12,17 +14,10 @@ interface ChinTuckDemoPlayerProps {
   reducedMotion?: boolean
 }
 
-function easeInOutCubic(t: number): number {
-  const x = Math.min(1, Math.max(0, t))
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
-}
-
 /**
- * Interactive biomechanical side-profile animation player for Stage 2 (Chin Tuck).
- *
- * Synchronized frame-by-frame to the live exhale-hold / inhale-relax timeline so
- * users can mirror the exact horizontal retraction path (ear aligning over shoulder
- * while eyes stay strictly level, never nodding down).
+ * Photorealistic side-profile demonstration player for Stage 2 (Chin Tuck),
+ * paired with a translucent biomechanical HUD overlay calibrated to the studio
+ * frames and side-by-side correct vs. mistake reference cards.
  */
 export function ChinTuckDemoPlayer({
   breathPhase,
@@ -34,35 +29,206 @@ export function ChinTuckDemoPlayer({
 }: ChinTuckDemoPlayerProps) {
   const isZh = language === 'zh'
   const isExhale = breathPhase === 'exhale'
+  const demo = MOTION_DEMOS['chin-tuck']
 
-  // Compute smooth 0..1 retraction ratio synchronized with the live breathing cycle:
-  // - Exhale hold (5s): smoothly glide back during first 28% (~1.4s), hold aligned cleanly.
-  // - Inhale relax (4s): smoothly glide forward back to neutral over first 45% (~1.8s).
-  let tuckRatio: number
-  if (reducedMotion) {
-    tuckRatio = isExhale ? 1 : 0
-  } else if (isExhale) {
-    tuckRatio = easeInOutCubic(Math.min(1, breathProgress / 0.28))
-  } else {
-    tuckRatio = 1 - easeInOutCubic(Math.min(1, breathProgress / 0.45))
-  }
-
-  // Head faces LEFT (x=140 is nose tip, x=232 is ear-over-shoulder target axis).
-  // Retracting horizontally moves head +22 SVG units rightward (+x) onto the plumb line,
-  // with a subtle -2.5px occipital lengthening lift and ZERO pitch rotation (eyes strictly level).
-  const glideX = tuckRatio * 22
-  const liftY = -tuckRatio * 2.5
+  const tuckRatio = computeMotionRatio(breathPhase, breathProgress, reducedMotion)
   const aligned = tuckRatio > 0.72
 
-  // Cervical spine control point straightens cleanly from slight forward curve toward vertical axis
-  const spineTopX = 211 + glideX
-  const spineTopY = 128 + liftY
-  const spineMidX = 221 + glideX * 0.55
+  // Calibrated pixel anchors in 480x270 studio coordinate space
+  const plumbX = Math.round(demo.anchors.axisX * demo.frameWidth) // 284
+  const eyeY = Math.round(demo.anchors.referenceY * demo.frameHeight) // 65
+  const arrowEndX = Math.round(134 + tuckRatio * 24)
+
+  const hudOverlay = (
+    <svg viewBox="0 0 480 270" className="block h-full w-full" aria-hidden="true" focusable="false">
+      <defs>
+        <marker
+          id="shn-ct-arrow"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="5.5"
+          markerHeight="5.5"
+          orient="auto"
+        >
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1B6B50" />
+        </marker>
+      </defs>
+
+      {/* Vertical Ear-over-Shoulder Alignment Axis */}
+      <line
+        x1={plumbX}
+        y1="14"
+        x2={plumbX}
+        y2="256"
+        stroke={aligned ? '#1B6B50' : 'rgba(27, 107, 80, 0.48)'}
+        strokeWidth={aligned ? '2' : '1.4'}
+        strokeDasharray="4 4"
+      />
+      {/* Shoulder Acromion Anchor Dot */}
+      <circle
+        cx={plumbX}
+        cy="196"
+        r="4.5"
+        fill="rgba(255,255,255,0.84)"
+        stroke="#1B6B50"
+        strokeWidth="1.8"
+      />
+      <g transform={`translate(${plumbX + 10}, 20)`}>
+        <rect
+          x="0"
+          y="0"
+          width={isZh ? '86' : '104'}
+          height="20"
+          rx="10"
+          fill="rgba(255,255,255,0.88)"
+          stroke={aligned ? 'rgba(27, 107, 80, 0.55)' : 'rgba(15, 23, 42, 0.1)'}
+          strokeWidth="1"
+        />
+        <text
+          x={isZh ? '43' : '52'}
+          y="13.5"
+          textAnchor="middle"
+          fill={aligned ? '#1B6B50' : '#334155'}
+          fontSize="10.5"
+          fontWeight="600"
+        >
+          {isZh ? '耳肩垂直对齐' : 'Ear–Shoulder Axis'}
+        </text>
+      </g>
+
+      {/* Horizontal Eye-Level Rail (kept strictly in left negative space, zero overlap with face) */}
+      <line
+        x1="16"
+        y1={eyeY}
+        x2="190"
+        y2={eyeY}
+        stroke="rgba(46, 86, 138, 0.72)"
+        strokeWidth="1.5"
+        strokeDasharray="3 4"
+      />
+      <g transform={`translate(16, ${eyeY - 24})`}>
+        <rect
+          x="0"
+          y="0"
+          width={isZh ? '74' : '68'}
+          height="19"
+          rx="9.5"
+          fill="rgba(255,255,255,0.88)"
+          stroke="rgba(15, 23, 42, 0.08)"
+          strokeWidth="1"
+        />
+        <text
+          x={isZh ? '37' : '34'}
+          y="12.8"
+          textAnchor="middle"
+          fill="#2E568A"
+          fontSize="10"
+          fontWeight="600"
+        >
+          {isZh ? '视线平视' : 'Eyes level'}
+        </text>
+      </g>
+
+      {/* Horizontal Retraction Glide Arrow at Chin Level */}
+      <g opacity={isExhale ? 0.96 : 0.45}>
+        <line
+          x1="72"
+          y1="120"
+          x2={arrowEndX}
+          y2="120"
+          stroke="#1B6B50"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          markerEnd="url(#shn-ct-arrow)"
+        />
+        <g transform="translate(22, 131)">
+          <rect
+            x="0"
+            y="0"
+            width={isZh ? '106' : '110'}
+            height="20"
+            rx="10"
+            fill="rgba(255,255,255,0.9)"
+            stroke="rgba(27, 107, 80, 0.38)"
+            strokeWidth="1"
+          />
+          <text
+            x={isZh ? '53' : '55'}
+            y="13.5"
+            textAnchor="middle"
+            fill="#1B6B50"
+            fontSize="10.5"
+            fontWeight="600"
+          >
+            {isZh ? '水平轻收 1–2 cm' : 'Glide back 1–2 cm'}
+          </text>
+        </g>
+      </g>
+
+      {/* Stationary Shoulders Cue */}
+      <g transform={`translate(${plumbX + 10}, 186)`}>
+        <rect
+          x="0"
+          y="0"
+          width={isZh ? '76' : '84'}
+          height="19"
+          rx="9.5"
+          fill="rgba(255,255,255,0.88)"
+          stroke="rgba(15, 23, 42, 0.08)"
+          strokeWidth="1"
+        />
+        <text
+          x={isZh ? '38' : '42'}
+          y="12.8"
+          textAnchor="middle"
+          fill="#334155"
+          fontSize="10"
+          fontWeight="600"
+        >
+          {isZh ? '双肩下沉' : 'Shoulders still'}
+        </text>
+      </g>
+    </svg>
+  )
+
+  const fallbackVisual = (
+    <svg
+      viewBox="0 0 480 270"
+      className="block h-full w-full bg-[hsl(var(--surface-subtle))]"
+      role="img"
+      aria-label={isZh ? '下巴水平后缩示意图' : 'Chin tuck horizontal glide diagram'}
+    >
+      <line
+        x1={plumbX}
+        y1="20"
+        x2={plumbX}
+        y2="250"
+        stroke="hsl(var(--primary) / 0.5)"
+        strokeWidth="1.6"
+        strokeDasharray="4 4"
+      />
+      <circle
+        cx={Math.round(234 + tuckRatio * 24)}
+        cy="110"
+        r="34"
+        fill="hsl(var(--card))"
+        stroke="hsl(var(--primary))"
+        strokeWidth="2.4"
+      />
+      <path
+        d="M 218 242 C 228 196, 250 182, 284 182 C 316 182, 336 198, 346 242"
+        fill="hsl(var(--muted))"
+        stroke="hsl(var(--muted-foreground) / 0.45)"
+        strokeWidth="2"
+      />
+    </svg>
+  )
 
   return (
-    <div data-testid="chin-tuck-demo-player" className="flex flex-col gap-3 text-left">
+    <div data-testid="chin-tuck-demo-player" className="flex flex-col gap-2.5 text-left">
       {/* Header strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border)/0.65)] pb-2.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[hsl(var(--border)/0.65)] pb-2 text-xs">
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
@@ -72,7 +238,7 @@ export function ChinTuckDemoPlayer({
             )}
           />
           <span className="shn-trim-text font-semibold text-[hsl(var(--foreground))]">
-            {isZh ? '下巴水平后缩 · 动作示范动画' : 'Chin Tuck · Form Animation'}
+            {isZh ? '下巴水平后缩 · 真人跟练示范' : 'Chin Tuck · Studio Form Guide'}
           </span>
           <span className="shn-num shn-trim-text rounded-md bg-[hsl(var(--surface-subtle))] px-1.5 py-0.5 text-[0.72rem] font-medium text-[hsl(var(--muted-foreground))]">
             {repLabel}
@@ -100,337 +266,40 @@ export function ChinTuckDemoPlayer({
         </span>
       </div>
 
-      {/* Animated Demonstration Viewport */}
-      <div className="relative overflow-hidden rounded-xl border border-[hsl(var(--border)/0.85)] bg-[hsl(var(--surface-subtle)/0.55)]">
-        <svg
-          viewBox="0 0 560 252"
-          className="block h-auto w-full"
-          role="img"
-          aria-label={
-            isZh
-              ? '下巴水平后缩侧面示范动画：保持眼睛平视，下巴沿水平方向向后轻收，使耳垂与肩峰垂直对齐，避免低头。'
-              : 'Side-profile chin tuck animation: keep eyes strictly level while gliding the chin horizontally back so the ear aligns above the shoulder without nodding down.'
-          }
-        >
-          <defs>
-            <linearGradient id="shn-demo-bg" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="hsl(var(--card))" stopOpacity="0.88" />
-              <stop offset="100%" stopColor="hsl(var(--surface-subtle))" stopOpacity="0.95" />
-            </linearGradient>
-            <marker
-              id="shn-arrow-emerald"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto"
-            >
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="hsl(var(--primary))" />
-            </marker>
-            <marker
-              id="shn-arrow-muted"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="5.5"
-              markerHeight="5.5"
-              orient="auto"
-            >
-              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="hsl(var(--muted-foreground))" />
-            </marker>
-          </defs>
-
-          <rect x="0" y="0" width="560" height="252" fill="url(#shn-demo-bg)" />
-
-          {/* Subtle divider between main side animation & form comparison */}
-          <line
-            x1="364"
-            y1="16"
-            x2="364"
-            y2="226"
-            stroke="hsl(var(--border))"
-            strokeWidth="1"
-            strokeDasharray="4 4"
-          />
-
-          {/* LEFT PANEL: Main synchronized side-profile biomechanical animation */}
-          <text x="20" y="26" fill="hsl(var(--muted-foreground))" fontSize="11" fontWeight="600">
-            {isZh ? '侧面实时示范 · 跟随呼吸节奏' : 'SIDE VIEW · LIVE BREATH SYNC'}
-          </text>
-
-          {/* Vertical Ear-over-Shoulder Target Plumb Line */}
-          <line
-            x1="232"
-            y1="36"
-            x2="232"
-            y2="224"
-            stroke={aligned ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.36)'}
-            strokeWidth={aligned ? '1.8' : '1.25'}
-            strokeDasharray="4 4"
-          />
-          <text
-            x="240"
-            y="48"
-            fill={aligned ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))'}
-            fontSize="10.5"
-            fontWeight={aligned ? '600' : '500'}
-          >
-            {isZh ? '耳肩垂直对齐线' : 'Ear–Shoulder Axis'}
-          </text>
-
-          {/* Horizontal Eye-Level Rail (proves eyes never tilt down) */}
-          <line
-            x1="26"
-            y1={96 + liftY}
-            x2="288"
-            y2={96 + liftY}
-            stroke="hsl(var(--secondary) / 0.42)"
-            strokeWidth="1.2"
-            strokeDasharray="3 4"
-          />
-          <text x="26" y={89 + liftY} fill="hsl(var(--secondary))" fontSize="10.5" fontWeight="500">
-            {isZh ? '视线保持水平' : 'Eyes level'}
-          </text>
-
-          {/* Fixed Relaxed Shoulders & Upper Torso Silhouette */}
-          <path
-            d="M 166 232 C 174 198, 198 184, 232 182 C 266 184, 290 199, 298 232"
-            fill="hsl(var(--muted) / 0.65)"
-            stroke="hsl(var(--muted-foreground) / 0.45)"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          {/* Shoulder Acromion Anchor Dot */}
-          <circle
-            cx="232"
-            cy="196"
-            r="4"
-            fill="hsl(var(--primary) / 0.22)"
-            stroke="hsl(var(--primary))"
-            strokeWidth="1.6"
-          />
-          <text x="242" y="200" fill="hsl(var(--muted-foreground))" fontSize="10">
-            {isZh ? '双肩下沉不动' : 'Shoulders still'}
-          </text>
-
-          {/* Faint Ghost Outline at Forward-Head Start Position (dx=0) */}
-          <g opacity={0.28 + tuckRatio * 0.2}>
-            <path
-              d="M 185 138 C 168 138, 160 128, 162 117 L 154 111 L 160 100 C 159 74, 178 55, 204 56 C 228 57, 244 76, 242 103 C 240 122, 228 135, 214 140"
-              fill="none"
-              stroke="hsl(var(--muted-foreground))"
-              strokeWidth="1.4"
-              strokeDasharray="3 3"
-            />
-          </g>
-
-          {/* Cervical Spine Curve (smoothly elongating into alignment) */}
-          <path
-            d={`M 232 192 Q ${spineMidX} 160 ${spineTopX} ${spineTopY}`}
-            fill="none"
-            stroke={aligned ? 'hsl(var(--primary))' : 'hsl(var(--primary) / 0.6)'}
-            strokeWidth="6.5"
-            strokeLinecap="round"
-          />
-          <path
-            d={`M 232 192 Q ${spineMidX} 160 ${spineTopX} ${spineTopY}`}
-            fill="none"
-            stroke="hsl(var(--card))"
-            strokeWidth="1.6"
-            strokeDasharray="2 7"
-            strokeLinecap="round"
-          />
-
-          {/* Smoothly Gliding Side-Profile Head (strictly horizontal glide, ZERO downward tilt) */}
-          <g transform={`translate(${glideX.toFixed(2)}, ${liftY.toFixed(2)})`}>
-            {/* Neck front/back contour */}
-            <path
-              d="M 189 136 L 194 176 L 226 176 L 222 134"
-              fill="hsl(var(--card))"
-              stroke="hsl(var(--primary) / 0.35)"
-              strokeWidth="1.5"
-            />
-
-            {/* Head Side-Profile Silhouette facing left */}
-            <path
-              d="M 186 138 C 169 138, 161 129, 162 118 L 153 111 L 160 100 C 159 74, 178 55, 204 56 C 228 57, 244 76, 242 103 C 240 122, 227 135, 212 139 Z"
-              fill="hsl(var(--card))"
-              stroke="hsl(var(--primary))"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-
-            {/* Eye (gazing straight horizontally left) */}
-            <circle cx="171" cy="96" r="2.6" fill="hsl(var(--foreground))" />
-            <line
-              x1="158"
-              y1="96"
-              x2="132"
-              y2="96"
-              stroke="hsl(var(--secondary))"
-              strokeWidth="1.5"
-              markerEnd="url(#shn-arrow-muted)"
-              opacity="0.7"
-            />
-
-            {/* Ear canal marker — lands directly on x=232 plumb line when glideX=22 */}
-            <circle
-              cx="210"
-              cy="106"
-              r="5.5"
-              fill={aligned ? 'hsl(var(--primary) / 0.22)' : 'hsl(var(--surface-subtle))'}
-              stroke="hsl(var(--primary))"
-              strokeWidth="1.8"
-            />
-            <circle cx="210" cy="106" r="2" fill="hsl(var(--primary))" />
-
-            {/* Subtle Chin Point Highlight */}
-            <circle
-              cx="168"
-              cy="133"
-              r="3"
-              fill="hsl(var(--primary))"
-              opacity={0.4 + tuckRatio * 0.6}
-            />
-          </g>
-
-          {/* Horizontal Retraction Arrow at Chin Level */}
-          <g opacity={isExhale ? 1 : 0.35}>
-            <line
-              x1="102"
-              y1="133"
-              x2={148 + glideX * 0.65}
-              y2="133"
-              stroke="hsl(var(--primary))"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              markerEnd="url(#shn-arrow-emerald)"
-            />
-            <text x="76" y="153" fill="hsl(var(--primary))" fontSize="11" fontWeight="600">
-              {isZh ? '水平轻收 1–2 cm' : 'Glide back 1–2 cm'}
-            </text>
-          </g>
-
-          {/* Subtle Crown / Occiput Lengthening Cue */}
-          <g opacity={aligned ? 0.95 : 0.25}>
-            <line
-              x1={212 + glideX}
-              y1="50"
-              x2={212 + glideX}
-              y2="34"
-              stroke="hsl(var(--primary))"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              markerEnd="url(#shn-arrow-emerald)"
-            />
-            <text x={222 + glideX} y="33" fill="hsl(var(--primary))" fontSize="10" fontWeight="600">
-              {isZh ? '后颈向上轻拉长' : 'Lengthen crown'}
-            </text>
-          </g>
-
-          {/* RIGHT PANEL: Instant Correct vs. Mistake Form Reference */}
-          <text x="382" y="26" fill="hsl(var(--muted-foreground))" fontSize="11" fontWeight="600">
-            {isZh ? '动作正误对照' : 'FORM CHECK'}
-          </text>
-
-          {/* Mini Box 1: Correct Horizontal Glide */}
-          <rect
-            x="380"
-            y="38"
-            width="162"
-            height="84"
-            rx="10"
-            fill="hsl(var(--primary) / 0.06)"
-            stroke="hsl(var(--primary) / 0.35)"
-            strokeWidth="1.2"
-          />
-          <text x="392" y="56" fill="hsl(var(--primary))" fontSize="11" fontWeight="600">
-            {isZh ? '✓ 正确：水平后收' : '✓ Right: Level Glide'}
-          </text>
-          <circle
-            cx="430"
-            cy="84"
-            r="11"
-            fill="hsl(var(--card))"
-            stroke="hsl(var(--primary))"
-            strokeWidth="1.6"
-          />
-          <line
-            x1="396"
-            y1="84"
-            x2="414"
-            y2="84"
-            stroke="hsl(var(--primary))"
-            strokeWidth="1.8"
-            markerEnd="url(#shn-arrow-emerald)"
-          />
-          <line
-            x1="406"
-            y1="78"
-            x2="454"
-            y2="78"
-            stroke="hsl(var(--secondary) / 0.5)"
-            strokeWidth="1"
-            strokeDasharray="2 2"
-          />
-          <text x="452" y="83" fill="hsl(var(--foreground))" fontSize="10">
-            {isZh ? '像推抽屉' : 'Like a drawer'}
-          </text>
-          <text x="452" y="98" fill="hsl(var(--muted-foreground))" fontSize="9.5">
-            {isZh ? '眼睛平视前方' : 'Eyes stay level'}
-          </text>
-
-          {/* Mini Box 2: Common Mistake (Nodding Down) */}
-          <rect
-            x="380"
-            y="134"
-            width="162"
-            height="84"
-            rx="10"
-            fill="hsl(var(--destructive) / 0.045)"
-            stroke="hsl(var(--destructive) / 0.28)"
-            strokeWidth="1.2"
-          />
-          <text x="392" y="152" fill="hsl(var(--destructive))" fontSize="11" fontWeight="600">
-            {isZh ? '✗ 误区：低头看胸' : '✗ Avoid: Nodding Down'}
-          </text>
-          <g transform="translate(430, 182) rotate(-26)">
-            <circle
-              cx="0"
-              cy="0"
-              r="11"
-              fill="hsl(var(--card))"
-              stroke="hsl(var(--destructive) / 0.7)"
-              strokeWidth="1.6"
-            />
-            <line
-              x1="-11"
-              y1="-2"
-              x2="-22"
-              y2="-2"
-              stroke="hsl(var(--destructive) / 0.7)"
-              strokeWidth="1.4"
-            />
-          </g>
-          <text x="452" y="179" fill="hsl(var(--foreground))" fontSize="10">
-            {isZh ? '不要低头弯颈' : 'Don’t drop chin'}
-          </text>
-          <text x="452" y="194" fill="hsl(var(--muted-foreground))" fontSize="9.5">
-            {isZh ? '也不仰头或耸肩' : 'No tilt up / shrug'}
-          </text>
-
-          {/* Bottom Video-Style Synchronized Timeline Bar */}
-          <rect x="0" y="246" width="560" height="6" fill="hsl(var(--border) / 0.55)" />
-          <rect
-            x="0"
-            y="246"
-            width={Math.round(Math.min(1, Math.max(0, breathProgress)) * 560)}
-            height="6"
-            fill={isExhale ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.55)'}
-          />
-        </svg>
-      </div>
+      {/* Photorealistic Breath-Synced Canvas Viewport + Form Comparison */}
+      <MotionDemoPlayer
+        demo={demo}
+        breathPhase={breathPhase}
+        breathProgress={breathProgress}
+        reducedMotion={reducedMotion}
+        ariaLabel={
+          isZh
+            ? '下巴水平后缩真人侧面跟练示范：保持视线水平，呼气时将下巴沿水平方向轻收，使耳垂与肩峰垂直对齐，切勿低头。'
+            : 'Photorealistic side-profile chin tuck demonstration: keep eyes strictly level while gliding the chin horizontally back so the ear aligns above the shoulder without nodding down.'
+        }
+        viewBadge={isZh ? '侧面示范 · 呼吸同步' : 'SIDE VIEW · BREATH SYNC'}
+        formCheckHeading={isZh ? '动作正误对照' : 'Form Check'}
+        hudOverlay={hudOverlay}
+        fallbackVisual={fallbackVisual}
+        rightCheck={{
+          badgeText: isZh ? '正确' : 'Right',
+          title: isZh ? '水平轻收如推抽屉' : 'Level Horizontal Glide',
+          cue: isZh ? '视线保持平视' : 'Eyes stay level',
+          subCue: isZh ? '耳垂对齐肩峰' : 'Ear stacks over shoulder',
+          alt: isZh
+            ? '正确示范：眼睛平视前方，下巴水平后收'
+            : 'Correct form: eyes level with chin retracted horizontally',
+        }}
+        avoidCheck={{
+          badgeText: isZh ? '误区' : 'Avoid',
+          title: isZh ? '低头看胸或弯颈' : 'Nodding Chin Down',
+          cue: isZh ? '不要低头垂目' : 'Don’t drop chin',
+          subCue: isZh ? '也不仰头耸肩' : 'No tilt up or shrug',
+          alt: isZh
+            ? '错误示范：低头看向胸口弯曲颈椎'
+            : 'Common mistake: nodding chin down toward chest',
+        }}
+      />
 
       {/* Crisp Coaching Footnotes */}
       <div className="grid gap-2 text-xs sm:grid-cols-2">

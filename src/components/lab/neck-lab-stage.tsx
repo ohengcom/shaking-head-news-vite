@@ -68,6 +68,7 @@ import {
   type FeelRating,
   type LabPrefs,
 } from '@/src/lib/lab-storage'
+import { preloadMotionDemos } from '@/src/lib/motion-demos'
 import {
   isDocumentPipSupported,
   openPipCompanion,
@@ -468,6 +469,7 @@ export function NeckLabStage() {
   }, [frame.audioCueKey, status, prefs.voiceEnabled, voiceSupported, language])
 
   const startRoutine = useCallback((startAtSec = 0) => {
+    preloadMotionDemos()
     const currentPrefs = prefsRef.current
     const currentLang = languageRef.current
     if (currentPrefs.soundEnabled) {
@@ -524,6 +526,7 @@ export function NeckLabStage() {
 
   const jumpToPhase = useCallback(
     (phaseId: Exclude<RoutinePhaseId, 'complete'>) => {
+      preloadMotionDemos()
       const targetSec = getBlockStartSec(phaseId)
       if (prefs.soundEnabled) soundCues.unlock()
       setVotedThisRound(null)
@@ -831,6 +834,15 @@ export function NeckLabStage() {
   const isRunning = status === 'running'
   const showFarGazeScreen = status !== 'idle' && frame.phase === 'far_gaze'
   const showCompleteScreen = status === 'complete' || frame.phase === 'complete'
+  const showMotionDemoPlayer =
+    status !== 'idle' &&
+    !showFarGazeScreen &&
+    !showCompleteScreen &&
+    frame.showReadingText &&
+    (frame.phase === 'chin_tuck' || frame.exerciseId === 'scapular_retraction')
+  const activeCardWidth = showMotionDemoPlayer
+    ? Math.min(Math.max(geom.cardWidth, 760), Math.max(320, stageSize.width - 48))
+    : geom.cardWidth
   const showBreathingHalo =
     status !== 'idle' &&
     !showFarGazeScreen &&
@@ -1336,7 +1348,7 @@ export function NeckLabStage() {
               <div
                 aria-hidden="true"
                 style={{
-                  width: `${Math.min(geom.cardWidth + 36, stageSize.width - 40)}px`,
+                  width: `${Math.min(activeCardWidth + 36, stageSize.width - 40)}px`,
                   height: `${Math.min(geom.maxCardHeight + 36, stageSize.height - 140)}px`,
                   left: '50%',
                   top: '50%',
@@ -1359,7 +1371,7 @@ export function NeckLabStage() {
               data-show-reading-text={String(frame.showReadingText)}
               data-tilt-deg={String(effectiveTilt)}
               style={{
-                width: `${geom.cardWidth}px`,
+                width: `${activeCardWidth}px`,
                 maxHeight: `${geom.maxCardHeight}px`,
                 left: '50%',
                 top: '50%',
@@ -1369,7 +1381,9 @@ export function NeckLabStage() {
                 'shn-editorial-sheet absolute z-10 overflow-y-auto rounded-2xl border',
                 Math.abs(effectiveTilt) >= 30
                   ? 'px-4 py-3.5 sm:px-5 sm:py-4'
-                  : 'px-6 py-5 sm:px-7 sm:py-6',
+                  : showMotionDemoPlayer
+                    ? 'px-4 py-4 sm:px-6 sm:py-5'
+                    : 'px-6 py-5 sm:px-7 sm:py-6',
                 prefersReducedMotion || frame.showReadingText
                   ? 'transition-[border-color] duration-200'
                   : 'transition-[transform,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]',

@@ -2,7 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppPreferencesProvider } from '@/src/components/app-preferences-provider'
+import { ChinTuckDemoPlayer } from '@/src/components/lab/chin-tuck-demo-player'
 import { NeckLabStage } from '@/src/components/lab/neck-lab-stage'
+import { ScapularRetractionDemoPlayer } from '@/src/components/lab/scapular-retraction-demo-player'
 import { ThemeProvider } from '@/src/components/theme-provider'
 import { saveCachedBrief, saveExplicitLanguage } from '@/src/lib/lab-storage'
 
@@ -68,5 +70,60 @@ describe('NeckLabStage UI', () => {
 
     fireEvent.click(screen.getByTestId('btn-privacy-shield'))
     expect(screen.getByTestId('privacy-dialog')).toBeInTheDocument()
+  })
+
+  it('renders photorealistic breath-synced canvas demo players for Chin Tuck and Scapular Retraction', () => {
+    const { rerender } = render(
+      <ChinTuckDemoPlayer
+        breathPhase="exhale"
+        breathProgress={0.5}
+        countdownSec={3}
+        repLabel="1 / 3"
+        language="zh"
+      />
+    )
+
+    expect(screen.getByTestId('chin-tuck-demo-player')).toBeInTheDocument()
+    expect(screen.getByTestId('motion-canvas-chin-tuck')).toHaveAttribute('data-frame-index', '23')
+    expect(screen.getByAltText(/正确示范/)).toHaveAttribute(
+      'src',
+      '/media/demos/chin-tuck-right-v1.webp'
+    )
+    expect(screen.getByAltText(/错误示范/)).toHaveAttribute(
+      'src',
+      '/media/demos/chin-tuck-avoid-v1.webp'
+    )
+
+    rerender(
+      <ChinTuckDemoPlayer
+        breathPhase="inhale"
+        breathProgress={0.8}
+        countdownSec={1}
+        repLabel="1 / 3"
+        language="zh"
+        reducedMotion
+      />
+    )
+    expect(screen.getByTestId('motion-canvas-chin-tuck')).toHaveAttribute('data-frame-index', '0')
+
+    render(
+      <ScapularRetractionDemoPlayer
+        breathPhase="exhale"
+        breathProgress={0.6}
+        countdownSec={2}
+        repLabel="2 / 3"
+        language="en"
+      />
+    )
+    expect(screen.getByTestId('scapular-demo-player')).toBeInTheDocument()
+    expect(screen.getByTestId('motion-canvas-scapular')).toHaveAttribute('data-frame-index', '23')
+    expect(screen.getByAltText(/Correct form/)).toHaveAttribute(
+      'src',
+      '/media/demos/scapular-right-v1.webp'
+    )
+    expect(screen.getByAltText(/Common mistake/)).toHaveAttribute(
+      'src',
+      '/media/demos/scapular-avoid-v1.webp'
+    )
   })
 })

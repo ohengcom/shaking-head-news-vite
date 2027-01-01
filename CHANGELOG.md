@@ -7,6 +7,17 @@ Release versions use the date-based `YYYY.M.D` format.
 
 ## [Unreleased]
 
+## [2027.1.1] - 2027-01-01 (Photorealistic Studio Form Demos · Breath-Synced WebP Filmstrips)
+
+### Added
+
+- **Photorealistic Studio Motion Demo Engine (`src/lib/motion-demos.ts`, `src/components/lab/motion-demo-player.tsx`)**: Compiled 24-frame (6×4, `480×270` 16:9, ~101–117 KB each) WebP filmstrips, posters, and `✓ Right` / `✗ Avoid` studio thumbnails under `public/media/demos/` (0 Worker requests, `Cache-Control: public, max-age=31536000, immutable`). Renders via a deterministic breath-synced `<canvas>` player that scrubs forward on exhale, locks at peak form during hold, reverses smoothly on inhale, snaps to 2 key frames under `prefers-reduced-motion`, preloads lazily only once a break starts, and falls back gracefully offline.
+- **Unit Test Coverage (`tests/unit/motion-demos.test.ts`)**: Deterministic coverage for filmstrip manifest invariants, exhale/inhale frame monotonicity, peak hold locking, reduced-motion key-frame snapping, and out-of-range clamping.
+
+### Changed
+
+- **Stage 2 (`ChinTuckDemoPlayer`) & Stage 3 / 4 (`ScapularRetractionDemoPlayer`)**: Replaced vector stick-figure silhouettes with photorealistic studio motion guides paired with calibrated translucent biomechanical HUD overlays (ear–shoulder plumb line, eye-level rail, thoracic midline, anti-shrug cues) and photorealistic right-panel `✓ Right` vs `✗ Avoid` form cards.
+
 ## [2026.12.31] - 2026-12-31 (Desktop Neck Lab v2.1 · Voice, Animations, ±45° Tilt & Zero-Camera Footer)
 
 ### Added
