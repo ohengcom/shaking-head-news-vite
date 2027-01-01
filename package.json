@@ -1,7 +1,7 @@
 {
   "name": "shaking-head-news-vite",
   "description": "Shaking Head News (摇头新闻) — Cloudflare Workers Desktop Neck Lab v2 (3-minute evidence-based neck & eye micro-break studio built for Cloudflare Free Plan scale)",
-  "version": "2027.1.1",
+  "version": "2027.1.2",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ohengcom/shaking-head-news-vite.git"

@@ -44,6 +44,11 @@ import { ChinTuckDemoPlayer } from '@/src/components/lab/chin-tuck-demo-player'
 import { PostureFigureSvg } from '@/src/components/lab/posture-figure-svg'
 import { ScapularRetractionDemoPlayer } from '@/src/components/lab/scapular-retraction-demo-player'
 import { SourceCitationDialog } from '@/src/components/lab/source-citation-dialog'
+import {
+  SettledPostureCompanion,
+  TransitionMotionDemo,
+  type TransitionDemoKind,
+} from '@/src/components/lab/transition-motion-demo'
 import { useTheme } from '@/src/components/theme-provider'
 import { Button } from '@/src/components/ui/button'
 import {
@@ -68,7 +73,7 @@ import {
   type FeelRating,
   type LabPrefs,
 } from '@/src/lib/lab-storage'
-import { preloadMotionDemos } from '@/src/lib/motion-demos'
+import { preloadMotionDemos, resolveTransitionSide } from '@/src/lib/motion-demos'
 import {
   isDocumentPipSupported,
   openPipCompanion,
@@ -840,9 +845,22 @@ export function NeckLabStage() {
     !showCompleteScreen &&
     frame.showReadingText &&
     (frame.phase === 'chin_tuck' || frame.exerciseId === 'scapular_retraction')
+  const activeTransitionDemoKind: TransitionDemoKind | null =
+    status !== 'idle' && !showFarGazeScreen && !showCompleteScreen
+      ? frame.phase === 'rotation'
+        ? 'neck-rotation'
+        : frame.exerciseId === 'lateral_flexion'
+          ? 'lateral-tilt'
+          : null
+      : null
+  const showTransitionStudioDemo = activeTransitionDemoKind !== null && !frame.showReadingText
+  const transitionSide = resolveTransitionSide(frame)
+  const canFitSideCompanion = geom.bounds.left >= 256 && stageSize.width - geom.bounds.right >= 256
   const activeCardWidth = showMotionDemoPlayer
     ? Math.min(Math.max(geom.cardWidth, 760), Math.max(320, stageSize.width - 48))
-    : geom.cardWidth
+    : showTransitionStudioDemo
+      ? Math.min(geom.cardWidth, 580)
+      : geom.cardWidth
   const showBreathingHalo =
     status !== 'idle' &&
     !showFarGazeScreen &&
@@ -1278,70 +1296,125 @@ export function NeckLabStage() {
               )}
             </div>
 
-            {/* Subtle Left / Right Rotation Ghost Guides (hide occupied slot once card settles) */}
+            {/* Subtle Left / Right Rotation Ghost Guides OR Frozen Peak Companion during 10s Reading */}
             {frame.phase === 'rotation' && (
               <>
-                {!(frame.showReadingText && frame.directionCue === 'left') && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      width: `${leftSlotGeom.cardWidth}px`,
-                      height: `${Math.min(340, leftSlotGeom.maxCardHeight)}px`,
-                      left: '50%',
-                      top: '50%',
-                      transform: `translate3d(calc(-50% + ${leftSlotGeom.offsetX}px), calc(-50% + ${leftSlotGeom.offsetY}px), 0)`,
-                    }}
-                    className={cn(
-                      'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
-                      frame.directionCue === 'left'
-                        ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
-                        : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
-                    )}
-                  >
-                    <ArrowLeft className="h-5 w-5" />
-                    <span className="mt-1.5 text-xs font-medium">
-                      {effectivePreset === 'laptop'
-                        ? isZh
-                          ? '鼻尖转向左框外缘'
-                          : 'Nose toward left bezel'
-                        : isZh
-                          ? '左侧停留位'
-                          : 'Left anchor'}
-                    </span>
-                  </div>
-                )}
+                {!(frame.showReadingText && frame.directionCue === 'left') &&
+                  (frame.showReadingText && frame.directionCue === 'right' ? (
+                    <div
+                      style={{
+                        width: `${leftSlotGeom.cardWidth}px`,
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate3d(calc(-50% + ${leftSlotGeom.offsetX}px), calc(-50% + ${leftSlotGeom.offsetY}px), 0)`,
+                      }}
+                      className="pointer-events-none absolute z-[2] hidden items-center justify-center md:flex"
+                    >
+                      <SettledPostureCompanion
+                        kind="neck-rotation"
+                        side="right"
+                        language={language}
+                        className="w-[264px] opacity-90"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: `${leftSlotGeom.cardWidth}px`,
+                        height: `${Math.min(340, leftSlotGeom.maxCardHeight)}px`,
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate3d(calc(-50% + ${leftSlotGeom.offsetX}px), calc(-50% + ${leftSlotGeom.offsetY}px), 0)`,
+                      }}
+                      className={cn(
+                        'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
+                        frame.directionCue === 'left'
+                          ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
+                          : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
+                      )}
+                    >
+                      <ArrowLeft className="h-5 w-5" />
+                      <span className="mt-1.5 text-xs font-medium">
+                        {effectivePreset === 'laptop'
+                          ? isZh
+                            ? '鼻尖转向左框外缘'
+                            : 'Nose toward left bezel'
+                          : isZh
+                            ? '左侧停留位'
+                            : 'Left anchor'}
+                      </span>
+                    </div>
+                  ))}
 
-                {!(frame.showReadingText && frame.directionCue === 'right') && (
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      width: `${rightSlotGeom.cardWidth}px`,
-                      height: `${Math.min(340, rightSlotGeom.maxCardHeight)}px`,
-                      left: '50%',
-                      top: '50%',
-                      transform: `translate3d(calc(-50% + ${rightSlotGeom.offsetX}px), calc(-50% + ${rightSlotGeom.offsetY}px), 0)`,
-                    }}
-                    className={cn(
-                      'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
-                      frame.directionCue === 'right'
-                        ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
-                        : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
-                    )}
-                  >
-                    <ArrowRight className="h-5 w-5" />
-                    <span className="mt-1.5 text-xs font-medium">
-                      {effectivePreset === 'laptop'
-                        ? isZh
-                          ? '鼻尖转向右框外缘'
-                          : 'Nose toward right bezel'
-                        : isZh
-                          ? '右侧停留位'
-                          : 'Right anchor'}
-                    </span>
-                  </div>
-                )}
+                {!(frame.showReadingText && frame.directionCue === 'right') &&
+                  (frame.showReadingText && frame.directionCue === 'left' ? (
+                    <div
+                      style={{
+                        width: `${rightSlotGeom.cardWidth}px`,
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate3d(calc(-50% + ${rightSlotGeom.offsetX}px), calc(-50% + ${rightSlotGeom.offsetY}px), 0)`,
+                      }}
+                      className="pointer-events-none absolute z-[2] hidden items-center justify-center md:flex"
+                    >
+                      <SettledPostureCompanion
+                        kind="neck-rotation"
+                        side="left"
+                        language={language}
+                        className="w-[264px] opacity-90"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: `${rightSlotGeom.cardWidth}px`,
+                        height: `${Math.min(340, rightSlotGeom.maxCardHeight)}px`,
+                        left: '50%',
+                        top: '50%',
+                        transform: `translate3d(calc(-50% + ${rightSlotGeom.offsetX}px), calc(-50% + ${rightSlotGeom.offsetY}px), 0)`,
+                      }}
+                      className={cn(
+                        'pointer-events-none absolute z-[2] flex flex-col items-center justify-center rounded-2xl border border-dashed transition-colors duration-300',
+                        frame.directionCue === 'right'
+                          ? 'border-[hsl(var(--primary)/0.45)] text-[hsl(var(--primary))]'
+                          : 'border-[hsl(var(--border)/0.65)] text-[hsl(var(--muted-foreground)/0.45)]'
+                      )}
+                    >
+                      <ArrowRight className="h-5 w-5" />
+                      <span className="mt-1.5 text-xs font-medium">
+                        {effectivePreset === 'laptop'
+                          ? isZh
+                            ? '鼻尖转向右框外缘'
+                            : 'Nose toward right bezel'
+                          : isZh
+                            ? '右侧停留位'
+                            : 'Right anchor'}
+                      </span>
+                    </div>
+                  ))}
               </>
             )}
+
+            {/* Calm Static Peak Companion for Stage 4 Lateral Flexion (guaranteed zero overlap) */}
+            {frame.exerciseId === 'lateral_flexion' &&
+              frame.showReadingText &&
+              canFitSideCompanion && (
+                <div
+                  className={cn(
+                    'pointer-events-none absolute top-1/2 z-[4] -translate-y-1/2',
+                    transitionSide === 'left' ? 'left-6' : 'right-6'
+                  )}
+                >
+                  <SettledPostureCompanion
+                    kind="lateral-tilt"
+                    side={transitionSide}
+                    language={language}
+                    className="w-[224px] opacity-95"
+                  />
+                </div>
+              )}
 
             {/* Quiet Breathing Hairline Ring (Chin Tuck / Scapular / Shrug) */}
             {showBreathingHalo && (
@@ -1381,8 +1454,8 @@ export function NeckLabStage() {
                 'shn-editorial-sheet absolute z-10 overflow-y-auto rounded-2xl border',
                 Math.abs(effectiveTilt) >= 30
                   ? 'px-4 py-3.5 sm:px-5 sm:py-4'
-                  : showMotionDemoPlayer
-                    ? 'px-4 py-4 sm:px-6 sm:py-5'
+                  : showMotionDemoPlayer || showTransitionStudioDemo
+                    ? 'px-4 py-4 sm:px-5 sm:py-4'
                     : 'px-6 py-5 sm:px-7 sm:py-6',
                 prefersReducedMotion || frame.showReadingText
                   ? 'transition-[border-color] duration-200'
@@ -1393,43 +1466,58 @@ export function NeckLabStage() {
               )}
             >
               {!frame.showReadingText ? (
-                /* HARD SAFETY INVARIANT: Strictly zero body news text during movement/transition */
-                <div className="flex flex-col items-center justify-center py-6 text-center">
-                  <div className="mb-3 text-[hsl(var(--primary))]">
-                    {frame.directionCue === 'left' ? (
-                      <ArrowLeft className="h-7 w-7" aria-hidden="true" />
-                    ) : frame.directionCue === 'right' ? (
-                      <ArrowRight className="h-7 w-7" aria-hidden="true" />
-                    ) : frame.directionCue === 'down' ? (
-                      <ArrowDown className="h-7 w-7" aria-hidden="true" />
-                    ) : (
-                      <RotateCcw className="h-6 w-6" aria-hidden="true" />
+                showTransitionStudioDemo && activeTransitionDemoKind ? (
+                  /* STAGE 1 & STAGE 4 PHOTOREALISTIC TRANSITION STUDIO DEMO (Zero reading text while moving) */
+                  <TransitionMotionDemo
+                    kind={activeTransitionDemoKind}
+                    side={transitionSide}
+                    subPhase={frame.subPhase}
+                    progress={frame.breathProgress}
+                    countdownSec={frame.countdownSec}
+                    cueText={frame.cueText[language]}
+                    subCueText={frame.subCueText[language]}
+                    language={language}
+                    reducedMotion={prefersReducedMotion}
+                  />
+                ) : (
+                  /* HARD SAFETY INVARIANT: Strictly zero body news text during movement/transition */
+                  <div className="flex flex-col items-center justify-center py-6 text-center">
+                    <div className="mb-3 text-[hsl(var(--primary))]">
+                      {frame.directionCue === 'left' ? (
+                        <ArrowLeft className="h-7 w-7" aria-hidden="true" />
+                      ) : frame.directionCue === 'right' ? (
+                        <ArrowRight className="h-7 w-7" aria-hidden="true" />
+                      ) : frame.directionCue === 'down' ? (
+                        <ArrowDown className="h-7 w-7" aria-hidden="true" />
+                      ) : (
+                        <RotateCcw className="h-6 w-6" aria-hidden="true" />
+                      )}
+                    </div>
+                    <p className="shn-heading-balance text-base font-semibold text-[hsl(var(--foreground))] sm:text-lg">
+                      {frame.cueText[language]}
+                    </p>
+                    <p className="shn-reading-pretty mt-1.5 text-xs text-[hsl(var(--muted-foreground))]">
+                      {frame.subCueText[language]}
+                    </p>
+                    {frame.phase === 'prep' && (
+                      <button
+                        type="button"
+                        onClick={() => setPrivacyOpen(true)}
+                        className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[hsl(var(--primary)/0.25)] bg-[hsl(var(--primary)/0.07)] px-3 py-1 text-[0.75rem] font-medium text-[hsl(var(--primary))] transition-colors hover:bg-[hsl(var(--primary)/0.14)]"
+                      >
+                        <CameraOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="shn-trim-text">
+                          {isZh
+                            ? '全程零摄像头 · 浏览器已封禁相机权限（点击核验）'
+                            : 'Zero Camera · Blocked by Browser Policy (Verify)'}
+                        </span>
+                      </button>
                     )}
+                    <span className="shn-num mt-3 text-sm font-semibold text-[hsl(var(--primary))]">
+                      {frame.countdownSec}s
+                    </span>
                   </div>
-                  <p className="shn-heading-balance text-base font-semibold text-[hsl(var(--foreground))] sm:text-lg">
-                    {frame.cueText[language]}
-                  </p>
-                  <p className="shn-reading-pretty mt-1.5 text-xs text-[hsl(var(--muted-foreground))]">
-                    {frame.subCueText[language]}
-                  </p>
-                  {frame.phase === 'prep' && (
-                    <button
-                      type="button"
-                      onClick={() => setPrivacyOpen(true)}
-                      className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[hsl(var(--primary)/0.25)] bg-[hsl(var(--primary)/0.07)] px-3 py-1 text-[0.75rem] font-medium text-[hsl(var(--primary))] transition-colors hover:bg-[hsl(var(--primary)/0.14)]"
-                    >
-                      <CameraOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="shn-trim-text">
-                        {isZh
-                          ? '全程零摄像头 · 浏览器已封禁相机权限（点击核验）'
-                          : 'Zero Camera · Blocked by Browser Policy (Verify)'}
-                      </span>
-                    </button>
-                  )}
-                  <span className="shn-num mt-3 text-sm font-semibold text-[hsl(var(--primary))]">
-                    {frame.countdownSec}s
-                  </span>
-                </div>
+                )
               ) : frame.phase === 'chin_tuck' ? (
                 /* STAGE 2 BIOMECHANICAL FORM ANIMATION PLAYER */
                 <ChinTuckDemoPlayer

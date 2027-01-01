@@ -1,14 +1,16 @@
-import type { BreathPhase } from '@/src/lib/routine-engine'
+import type { BreathPhase, RoutineFrame, RoutineSubPhase } from '@/src/lib/routine-engine'
 
-export type MotionDemoId = 'chin-tuck' | 'scapular'
+export type MotionDemoId = 'chin-tuck' | 'scapular' | 'neck-rotation' | 'lateral-tilt'
 
 export interface MotionDemoSpec {
   id: MotionDemoId
   version: string
   filmstripSrc: string
   posterSrc: string
+  /** High-res peak posture still (Frame 23) for frozen holding companion or form check */
+  peakSrc: string
   rightThumbSrc: string
-  avoidThumbSrc: string
+  avoidThumbSrc?: string
   frameWidth: number
   frameHeight: number
   cols: number
@@ -22,11 +24,30 @@ export interface MotionDemoSpec {
 }
 
 export const MOTION_DEMOS: Record<MotionDemoId, MotionDemoSpec> = {
+  'neck-rotation': {
+    id: 'neck-rotation',
+    version: 'v1',
+    filmstripSrc: '/media/demos/neck-rotation-filmstrip-v1.webp',
+    posterSrc: '/media/demos/neck-rotation-poster-v1.webp',
+    peakSrc: '/media/demos/neck-rotation-peak-v1.webp',
+    rightThumbSrc: '/media/demos/neck-rotation-peak-v1.webp',
+    frameWidth: 480,
+    frameHeight: 270,
+    cols: 6,
+    rows: 4,
+    frameCount: 24,
+    anchors: {
+      // Center vertical midline (x=240/480) & locked shoulder line (y=198/270)
+      axisX: 0.5,
+      referenceY: 0.733,
+    },
+  },
   'chin-tuck': {
     id: 'chin-tuck',
     version: 'v1',
     filmstripSrc: '/media/demos/chin-tuck-filmstrip-v1.webp',
     posterSrc: '/media/demos/chin-tuck-poster-v1.webp',
+    peakSrc: '/media/demos/chin-tuck-right-v1.webp',
     rightThumbSrc: '/media/demos/chin-tuck-right-v1.webp',
     avoidThumbSrc: '/media/demos/chin-tuck-avoid-v1.webp',
     frameWidth: 480,
@@ -45,6 +66,7 @@ export const MOTION_DEMOS: Record<MotionDemoId, MotionDemoSpec> = {
     version: 'v1',
     filmstripSrc: '/media/demos/scapular-filmstrip-v1.webp',
     posterSrc: '/media/demos/scapular-poster-v1.webp',
+    peakSrc: '/media/demos/scapular-right-v1.webp',
     rightThumbSrc: '/media/demos/scapular-right-v1.webp',
     avoidThumbSrc: '/media/demos/scapular-avoid-v1.webp',
     frameWidth: 480,
@@ -58,10 +80,30 @@ export const MOTION_DEMOS: Record<MotionDemoId, MotionDemoSpec> = {
       referenceY: 0.515,
     },
   },
+  'lateral-tilt': {
+    id: 'lateral-tilt',
+    version: 'v1',
+    filmstripSrc: '/media/demos/lateral-tilt-filmstrip-v1.webp',
+    posterSrc: '/media/demos/lateral-tilt-poster-v1.webp',
+    peakSrc: '/media/demos/lateral-tilt-peak-v1.webp',
+    rightThumbSrc: '/media/demos/lateral-tilt-peak-v1.webp',
+    frameWidth: 480,
+    frameHeight: 270,
+    cols: 6,
+    rows: 4,
+    frameCount: 24,
+    anchors: {
+      // Center vertical head-tilt axis (x=240/480) & relaxed shoulder level (y=192/270)
+      axisX: 0.5,
+      referenceY: 0.711,
+    },
+  },
 }
 
 const EXHALE_GLIDE_PORTION = 0.3
 const INHALE_RELEASE_PORTION = 0.45
+const TRANSITION_CUE_PORTION = 0.78
+const TRANSITION_RETURN_PORTION = 0.82
 
 function clampUnit(value: number): number {
   if (!Number.isFinite(value)) return 0
@@ -75,13 +117,7 @@ function easeInOutCubic(t: number): number {
 
 /**
  * Compute normalized 0..1 posture displacement ratio locked deterministically
- * to the live exhale-hold / inhale-relax breathing timeline.
- *
- * - Exhale: glides cleanly from neutral (0) to peak form (1) over the first 30%
- *   (~1.5s), then locks steadily at peak (1) during the isometric hold.
- * - Inhale: scrubs smoothly in reverse (1 -> 0) over the first 45% (~1.8s),
- *   then rests calmly at neutral (0).
- * - Reduced motion: snaps directly between neutral (0) and peak (1) with zero scrubbing.
+ * to the live exhale-hold / inhale-relax breathing timeline (Stage 2 & Stage 3).
  */
 export function computeMotionRatio(
   breathPhase: BreathPhase,
@@ -121,6 +157,66 @@ export function computeMotionFrameIndex(
 
   const ratio = computeMotionRatio(breathPhase, breathProgress, reducedMotion)
   return Math.min(maxIndex, Math.max(0, Math.round(ratio * maxIndex)))
+}
+
+/**
+ * Compute normalized 0..1 displacement ratio for transition-guided stretches
+ * (Stage 1 Neck Rotation & Stage 4 Lateral Flexion):
+ * - `cueing` (4s): smoothly guides user from upright (0) into peak stretch (1).
+ * - `holding` (10s): strictly frozen at peak (1) so zero motion distracts while reading.
+ * - `centering` (3s): smoothly scrubs in reverse (1 -> 0) guiding head gently back upright.
+ */
+export function computeTransitionMotionRatio(
+  subPhase: RoutineSubPhase,
+  progress: number,
+  reducedMotion = false
+): number {
+  const clamped = clampUnit(progress)
+
+  if (reducedMotion) {
+    return subPhase === 'cueing' || subPhase === 'holding' ? 1 : 0
+  }
+
+  if (subPhase === 'cueing') {
+    return easeInOutCubic(Math.min(1, clamped / TRANSITION_CUE_PORTION))
+  }
+
+  if (subPhase === 'holding') {
+    return 1
+  }
+
+  if (subPhase === 'centering') {
+    return 1 - easeInOutCubic(Math.min(1, clamped / TRANSITION_RETURN_PORTION))
+  }
+
+  return 0
+}
+
+export function computeTransitionFrameIndex(
+  subPhase: RoutineSubPhase,
+  progress: number,
+  frameCount: number,
+  reducedMotion = false
+): number {
+  const safeCount = Math.max(1, Math.floor(Number.isFinite(frameCount) ? frameCount : 1))
+  const maxIndex = safeCount - 1
+  if (maxIndex === 0) return 0
+
+  const ratio = computeTransitionMotionRatio(subPhase, progress, reducedMotion)
+  return Math.min(maxIndex, Math.max(0, Math.round(ratio * maxIndex)))
+}
+
+/**
+ * Resolve active screen side ('left' | 'right') for symmetrical front-view stretches
+ * including during the 3s `centering` return so the instructor unwinds smoothly from
+ * the exact side she was holding (even though `directionCue` switches to `'center'`).
+ */
+export function resolveTransitionSide(
+  frame: Pick<RoutineFrame, 'directionCue' | 'newsIndex'>
+): 'left' | 'right' {
+  if (frame.directionCue === 'left') return 'left'
+  if (frame.directionCue === 'right') return 'right'
+  return frame.newsIndex % 2 === 0 ? 'left' : 'right'
 }
 
 type FilmstripStatus = 'ready' | 'error'
@@ -196,18 +292,21 @@ export function getLoadedFilmstripImage(id: MotionDemoId): HTMLImageElement | nu
 
 /**
  * Lazily warm all photorealistic demo assets once a routine starts (never on idle /).
- * Keeps initial landing payload untouched while ensuring instant zero-flash playback
- * by the time Stage 2 (Chin Tuck) or Stage 3 (Scapular Retraction) begins.
+ * Ordered chronologically (Stage 1 -> Stage 2 -> Stage 3 -> Stage 4) so each demo
+ * is fully decoded well before its stage begins.
  */
 export function preloadMotionDemos(): void {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return
 
-  for (const spec of Object.values(MOTION_DEMOS)) {
+  const orderedIds: MotionDemoId[] = ['neck-rotation', 'chin-tuck', 'scapular', 'lateral-tilt']
+  for (const id of orderedIds) {
+    const spec = MOTION_DEMOS[id]
     warmImageUrl(spec.posterSrc)
-    warmImageUrl(spec.rightThumbSrc)
-    warmImageUrl(spec.avoidThumbSrc)
+    warmImageUrl(spec.peakSrc)
+    if (spec.rightThumbSrc !== spec.peakSrc) warmImageUrl(spec.rightThumbSrc)
+    if (spec.avoidThumbSrc) warmImageUrl(spec.avoidThumbSrc)
     void loadFilmstripImage(spec.id).catch(() => {
-      // Graceful fallback inside MotionDemoPlayer handles offline/network failures cleanly.
+      // Graceful fallback inside canvas players handles offline/network failures cleanly.
     })
   }
 }

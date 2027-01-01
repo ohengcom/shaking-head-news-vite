@@ -7,6 +7,13 @@ Release versions use the date-based `YYYY.M.D` format.
 
 ## [Unreleased]
 
+## [2027.1.2] - 2027-01-01 (Stage 1 Neck Rotation & Stage 4 Lateral Tilt Photorealistic Studio Demos)
+
+### Added
+
+- **Symmetrical Front-View Studio Demos (`neck-rotation` & `lateral-tilt`)**: Added 24-frame 6×4 `480×270` WebP filmstrips, posters, and frozen peak stills under `public/media/demos/` (~102 KB and ~97 KB each, 0 Worker requests) compiled from silent closed-mouth Veo 3.1 studio clips using the same instructor reference.
+- **Transition-Guided Studio Player & Static Settled Companion (`src/components/lab/transition-motion-demo.tsx`)**: Renders smooth mirrored (`left`/`right`) front-view studio guidance with translucent biomechanical HUD overlays during the 4s turn/tilt cue and 3s centering unwind (while reading text stays safely hidden), paired with a calm, strictly static peak-hold studio reference card beside the settled reading card during the 10s holding phase (with mathematical zero-overlap margin gating).
+
 ## [2027.1.1] - 2027-01-01 (Photorealistic Studio Form Demos · Breath-Synced WebP Filmstrips)
 
 ### Added

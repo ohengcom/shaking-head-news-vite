@@ -5,6 +5,10 @@ import { AppPreferencesProvider } from '@/src/components/app-preferences-provide
 import { ChinTuckDemoPlayer } from '@/src/components/lab/chin-tuck-demo-player'
 import { NeckLabStage } from '@/src/components/lab/neck-lab-stage'
 import { ScapularRetractionDemoPlayer } from '@/src/components/lab/scapular-retraction-demo-player'
+import {
+  SettledPostureCompanion,
+  TransitionMotionDemo,
+} from '@/src/components/lab/transition-motion-demo'
 import { ThemeProvider } from '@/src/components/theme-provider'
 import { saveCachedBrief, saveExplicitLanguage } from '@/src/lib/lab-storage'
 
@@ -124,6 +128,49 @@ describe('NeckLabStage UI', () => {
     expect(screen.getByAltText(/Common mistake/)).toHaveAttribute(
       'src',
       '/media/demos/scapular-avoid-v1.webp'
+    )
+  })
+
+  it('renders mirrored transition studio demos and static settled companions for Stage 1 & Stage 4', () => {
+    render(
+      <>
+        <TransitionMotionDemo
+          kind="neck-rotation"
+          side="right"
+          subPhase="cueing"
+          progress={0.85}
+          countdownSec={1}
+          cueText="向右慢转"
+          subCueText="双肩不动"
+          language="zh"
+        />
+        <TransitionMotionDemo
+          kind="lateral-tilt"
+          side="left"
+          subPhase="centering"
+          progress={0.9}
+          countdownSec={1}
+          cueText="缓慢回正"
+          subCueText="舒展双肩"
+          language="zh"
+        />
+        <SettledPostureCompanion kind="lateral-tilt" side="right" language="en" />
+      </>
+    )
+
+    const rotCanvas = screen.getByTestId('motion-canvas-neck-rotation')
+    expect(rotCanvas).toHaveAttribute('data-frame-index', '23')
+    expect(rotCanvas).toHaveAttribute('data-mirror', 'true')
+
+    const tiltCanvas = screen.getByTestId('motion-canvas-lateral-tilt')
+    expect(tiltCanvas).toHaveAttribute('data-frame-index', '0')
+    expect(tiltCanvas).toHaveAttribute('data-mirror', 'false')
+
+    const companion = screen.getByTestId('settled-companion-lateral-tilt')
+    expect(companion).toHaveAttribute('data-side', 'right')
+    expect(screen.getByAltText(/Right ear low/)).toHaveAttribute(
+      'src',
+      '/media/demos/lateral-tilt-peak-v1.webp'
     )
   })
 })
