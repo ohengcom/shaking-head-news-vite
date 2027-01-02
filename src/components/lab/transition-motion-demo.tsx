@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react'
 import {
   MOTION_DEMOS,
@@ -6,6 +6,7 @@ import {
   computeTransitionMotionRatio,
   getLoadedFilmstripImage,
   loadFilmstripImage,
+  type MotionDemoId,
 } from '@/src/lib/motion-demos'
 import type { RoutineSubPhase } from '@/src/lib/routine-engine'
 import { cn } from '@/src/lib/utils'
@@ -25,13 +26,16 @@ interface TransitionMotionDemoProps {
   reducedMotion?: boolean
 }
 
+interface AsyncLoadResult {
+  id: MotionDemoId
+  status: 'ready' | 'fallback'
+  image: HTMLImageElement | null
+}
+
 /**
  * Full-width photorealistic studio transition demo rendered inside Stage 1
  * (Neck Rotation) and Stage 4 (Lateral Flexion) during the 4s cueing and 3s
  * centering phases while news text is hidden.
- *
- * Uses a single screen-left 24-frame WebP filmstrip per exercise and mirrors
- * horizontally on `<canvas>` for right-side rounds (Apple Fitness+ mirror mode).
  */
 export function TransitionMotionDemo({
   kind,
@@ -48,40 +52,37 @@ export function TransitionMotionDemo({
   const demo = MOTION_DEMOS[kind]
   const mirror = side === 'right'
   const isReturning = subPhase === 'centering'
+  const markerUid = useId().replace(/:/g, '')
+  const rotMarkerId = `shn-tr-rot-arrow-${markerUid}`
+  const tiltMarkerId = `shn-tr-tilt-arrow-${markerUid}`
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const imageRef = useRef<HTMLImageElement | null>(getLoadedFilmstripImage(demo.id))
   const lastDrawnKeyRef = useRef<string>('')
+  const [asyncResult, setAsyncResult] = useState<AsyncLoadResult | null>(null)
 
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'fallback'>(() =>
-    imageRef.current ? 'ready' : 'loading'
-  )
+  const cachedImage = getLoadedFilmstripImage(demo.id)
+  const activeImage = cachedImage ?? (asyncResult?.id === demo.id ? asyncResult.image : null)
+  const loadState: 'loading' | 'ready' | 'fallback' = cachedImage
+    ? 'ready'
+    : asyncResult?.id === demo.id
+      ? asyncResult.status
+      : 'loading'
 
   const ratio = computeTransitionMotionRatio(subPhase, progress, reducedMotion)
   const frameIndex = computeTransitionFrameIndex(subPhase, progress, demo.frameCount, reducedMotion)
 
   useEffect(() => {
+    if (getLoadedFilmstripImage(demo.id)) return
     let cancelled = false
-    const cached = getLoadedFilmstripImage(demo.id)
-    if (cached) {
-      imageRef.current = cached
-      lastDrawnKeyRef.current = ''
-      setLoadState('ready')
-      return
-    }
 
-    setLoadState('loading')
     loadFilmstripImage(demo.id)
       .then((img) => {
         if (cancelled) return
-        imageRef.current = img
-        lastDrawnKeyRef.current = ''
-        setLoadState('ready')
+        setAsyncResult({ id: demo.id, status: 'ready', image: img })
       })
       .catch(() => {
         if (cancelled) return
-        imageRef.current = null
-        setLoadState('fallback')
+        setAsyncResult({ id: demo.id, status: 'fallback', image: null })
       })
 
     return () => {
@@ -90,10 +91,9 @@ export function TransitionMotionDemo({
   }, [demo.id])
 
   useEffect(() => {
-    if (loadState !== 'ready') return
-    const img = imageRef.current
+    if (loadState !== 'ready' || !activeImage) return
     const canvas = canvasRef.current
-    if (!img || !canvas) return
+    if (!canvas) return
 
     const drawKey = `${demo.id}-${frameIndex}-${mirror ? 'R' : 'L'}`
     if (lastDrawnKeyRef.current === drawKey) return
@@ -113,7 +113,7 @@ export function TransitionMotionDemo({
       ctx.scale(-1, 1)
     }
     ctx.drawImage(
-      img,
+      activeImage,
       sx,
       sy,
       demo.frameWidth,
@@ -125,7 +125,16 @@ export function TransitionMotionDemo({
     )
     ctx.restore()
     lastDrawnKeyRef.current = drawKey
-  }, [demo.id, demo.cols, demo.frameWidth, demo.frameHeight, loadState, frameIndex, mirror])
+  }, [
+    demo.id,
+    demo.cols,
+    demo.frameWidth,
+    demo.frameHeight,
+    loadState,
+    activeImage,
+    frameIndex,
+    mirror,
+  ])
 
   const progressPct = Math.round(Math.min(1, Math.max(0, progress)) * 100)
 
@@ -189,7 +198,7 @@ export function TransitionMotionDemo({
         >
           <defs>
             <marker
-              id="shn-tr-rot-arrow"
+              id={rotMarkerId}
               viewBox="0 0 10 10"
               refX="8"
               refY="5"
@@ -237,7 +246,7 @@ export function TransitionMotionDemo({
             stroke="#1B6B50"
             strokeWidth="2.6"
             strokeLinecap="round"
-            markerEnd="url(#shn-tr-rot-arrow)"
+            markerEnd={`url(#${rotMarkerId})`}
           />
           <g transform={`translate(${labelX}, ${arrowY + 14})`}>
             <rect
@@ -320,7 +329,7 @@ export function TransitionMotionDemo({
       >
         <defs>
           <marker
-            id="shn-tr-tilt-arrow"
+            id={tiltMarkerId}
             viewBox="0 0 10 10"
             refX="8"
             refY="5"
@@ -350,7 +359,7 @@ export function TransitionMotionDemo({
           stroke="#1B6B50"
           strokeWidth="2.4"
           strokeLinecap="round"
-          markerEnd="url(#shn-tr-tilt-arrow)"
+          markerEnd={`url(#${tiltMarkerId})`}
         />
 
         {/* Opposite Shoulder Downward Anti-Shrug Cue */}
@@ -363,7 +372,7 @@ export function TransitionMotionDemo({
             stroke="#1B6B50"
             strokeWidth="2.2"
             strokeLinecap="round"
-            markerEnd="url(#shn-tr-tilt-arrow)"
+            markerEnd={`url(#${tiltMarkerId})`}
           />
           <g transform={`translate(${oppLabelX}, 134)`}>
             <rect

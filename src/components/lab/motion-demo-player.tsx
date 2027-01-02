@@ -4,6 +4,7 @@ import {
   computeMotionFrameIndex,
   getLoadedFilmstripImage,
   loadFilmstripImage,
+  type MotionDemoId,
   type MotionDemoSpec,
 } from '@/src/lib/motion-demos'
 import type { BreathPhase } from '@/src/lib/routine-engine'
@@ -31,13 +32,15 @@ interface MotionDemoPlayerProps {
   avoidCheck: FormCheckCardSpec
 }
 
+interface AsyncLoadResult {
+  id: MotionDemoId
+  status: 'ready' | 'fallback'
+  image: HTMLImageElement | null
+}
+
 /**
  * Unified breath-synchronized photorealistic filmstrip canvas player.
- *
- * Renders a 6x4 WebP sprite sheet compiled from studio video clips onto a
- * fixed-resolution <canvas>, scrubbing forward during exhale, locking on peak
- * during hold, and reversing smoothly during inhale with zero network seeks or
- * video decoder jitter. Gracefully falls back to vector visuals if assets fail.
+ * Uses React 19 derived async state (zero synchronous setState in useEffect).
  */
 export function MotionDemoPlayer({
   demo,
@@ -53,14 +56,19 @@ export function MotionDemoPlayer({
   avoidCheck,
 }: MotionDemoPlayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const imageRef = useRef<HTMLImageElement | null>(getLoadedFilmstripImage(demo.id))
-  const lastDrawnFrameRef = useRef<number>(-1)
+  const lastDrawnKeyRef = useRef<string>('')
 
-  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'fallback'>(() =>
-    imageRef.current ? 'ready' : 'loading'
-  )
+  const [asyncResult, setAsyncResult] = useState<AsyncLoadResult | null>(null)
   const [rightThumbFailed, setRightThumbFailed] = useState(false)
   const [avoidThumbFailed, setAvoidThumbFailed] = useState(false)
+
+  const cachedImage = getLoadedFilmstripImage(demo.id)
+  const activeImage = cachedImage ?? (asyncResult?.id === demo.id ? asyncResult.image : null)
+  const loadState: 'loading' | 'ready' | 'fallback' = cachedImage
+    ? 'ready'
+    : asyncResult?.id === demo.id
+      ? asyncResult.status
+      : 'loading'
 
   const frameIndex = computeMotionFrameIndex(
     breathPhase,
@@ -70,29 +78,18 @@ export function MotionDemoPlayer({
   )
   const isExhale = breathPhase === 'exhale'
 
-  // Load filmstrip sheet lazily when mounted (usually already warm from preloadMotionDemos)
   useEffect(() => {
+    if (getLoadedFilmstripImage(demo.id)) return
     let cancelled = false
-    const cached = getLoadedFilmstripImage(demo.id)
-    if (cached) {
-      imageRef.current = cached
-      lastDrawnFrameRef.current = -1
-      setLoadState('ready')
-      return
-    }
 
-    setLoadState('loading')
     loadFilmstripImage(demo.id)
       .then((img) => {
         if (cancelled) return
-        imageRef.current = img
-        lastDrawnFrameRef.current = -1
-        setLoadState('ready')
+        setAsyncResult({ id: demo.id, status: 'ready', image: img })
       })
       .catch(() => {
         if (cancelled) return
-        imageRef.current = null
-        setLoadState('fallback')
+        setAsyncResult({ id: demo.id, status: 'fallback', image: null })
       })
 
     return () => {
@@ -100,13 +97,13 @@ export function MotionDemoPlayer({
     }
   }, [demo.id])
 
-  // Blit the active 480x270 tile from the 6x4 filmstrip onto the canvas only when frameIndex changes
   useEffect(() => {
-    if (loadState !== 'ready') return
-    const img = imageRef.current
+    if (loadState !== 'ready' || !activeImage) return
     const canvas = canvasRef.current
-    if (!img || !canvas) return
-    if (lastDrawnFrameRef.current === frameIndex) return
+    if (!canvas) return
+
+    const drawKey = `${demo.id}-${frameIndex}`
+    if (lastDrawnKeyRef.current === drawKey) return
 
     const ctx = canvas.getContext('2d')
     if (!ctx) return
@@ -118,7 +115,7 @@ export function MotionDemoPlayer({
 
     ctx.clearRect(0, 0, demo.frameWidth, demo.frameHeight)
     ctx.drawImage(
-      img,
+      activeImage,
       sx,
       sy,
       demo.frameWidth,
@@ -128,14 +125,13 @@ export function MotionDemoPlayer({
       demo.frameWidth,
       demo.frameHeight
     )
-    lastDrawnFrameRef.current = frameIndex
-  }, [demo.id, loadState, frameIndex, demo.cols, demo.frameWidth, demo.frameHeight])
+    lastDrawnKeyRef.current = drawKey
+  }, [demo.id, loadState, activeImage, frameIndex, demo.cols, demo.frameWidth, demo.frameHeight])
 
   const progressPct = Math.round(Math.min(1, Math.max(0, breathProgress)) * 100)
 
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2.65fr)_minmax(172px,1fr)] sm:items-start">
-      {/* LEFT: Photorealistic Studio Viewport + Translucent Biomechanical HUD */}
       <div
         data-testid={`motion-viewport-${demo.id}`}
         data-demo-status={loadState}
@@ -147,7 +143,6 @@ export function MotionDemoPlayer({
             <div className="h-full w-full">{fallbackVisual}</div>
           ) : (
             <>
-              {/* Instant lightweight poster underneath prevents any blank flash before filmstrip decode */}
               <img
                 src={demo.posterSrc}
                 alt=""
@@ -171,14 +166,12 @@ export function MotionDemoPlayer({
                   loadState === 'ready' ? 'opacity-100' : 'opacity-0'
                 )}
               />
-              {/* Translucent Biomechanical HUD Overlay */}
               {hudOverlay && (
                 <div className="pointer-events-none absolute inset-0 z-10">{hudOverlay}</div>
               )}
             </>
           )}
 
-          {/* Subtle Apple Fitness+ style top-left studio badge */}
           <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-black/8 bg-white/80 px-2.5 py-0.5 text-[10.5px] font-semibold tracking-[0.01em] text-neutral-800 shadow-[0_1px_4px_rgba(0,0,0,0.06)] backdrop-blur-md dark:border-white/15 dark:bg-neutral-900/75 dark:text-neutral-100">
             <span
               aria-hidden="true"
@@ -191,7 +184,6 @@ export function MotionDemoPlayer({
           </div>
         </div>
 
-        {/* Synchronized Breath Progress Bar flush at bottom edge */}
         <div
           aria-hidden="true"
           className="h-1.5 w-full bg-[hsl(var(--border)/0.65)] dark:bg-neutral-800"
@@ -206,12 +198,10 @@ export function MotionDemoPlayer({
         </div>
       </div>
 
-      {/* RIGHT: Photorealistic Form Check (Right vs Avoid) */}
       <div className="flex flex-col gap-2">
         <span className="sr-only">{formCheckHeading}</span>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-          {/* ✓ Correct Form Thumbnail Card */}
           <div className="flex flex-col overflow-hidden rounded-xl border border-[hsl(var(--primary)/0.34)] bg-[hsl(var(--primary)/0.05)]">
             <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#ECECE8] dark:bg-[#232524]">
               {!rightThumbFailed ? (
@@ -243,10 +233,9 @@ export function MotionDemoPlayer({
             </div>
           </div>
 
-          {/* ✗ Avoid Mistake Thumbnail Card */}
           <div className="flex flex-col overflow-hidden rounded-xl border border-[hsl(var(--destructive)/0.3)] bg-[hsl(var(--destructive)/0.045)]">
             <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#ECECE8] dark:bg-[#232524]">
-              {!avoidThumbFailed ? (
+              {!avoidThumbFailed && demo.avoidThumbSrc ? (
                 <img
                   src={demo.avoidThumbSrc}
                   alt={avoidCheck.alt}

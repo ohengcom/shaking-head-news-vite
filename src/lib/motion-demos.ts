@@ -290,23 +290,41 @@ export function getLoadedFilmstripImage(id: MotionDemoId): HTMLImageElement | nu
   return null
 }
 
+let restPreloadScheduled = false
+
+function warmDemoSpec(id: MotionDemoId): Promise<unknown> {
+  const spec = MOTION_DEMOS[id]
+  warmImageUrl(spec.posterSrc)
+  warmImageUrl(spec.peakSrc)
+  if (spec.rightThumbSrc !== spec.peakSrc) warmImageUrl(spec.rightThumbSrc)
+  if (spec.avoidThumbSrc) warmImageUrl(spec.avoidThumbSrc)
+  return loadFilmstripImage(spec.id).catch(() => {
+    // Graceful fallback inside canvas players handles offline/network failures cleanly.
+  })
+}
+
 /**
- * Lazily warm all photorealistic demo assets once a routine starts (never on idle /).
- * Ordered chronologically (Stage 1 -> Stage 2 -> Stage 3 -> Stage 4) so each demo
- * is fully decoded well before its stage begins.
+ * Lazily warm photorealistic demo assets once a routine starts (never on idle /).
+ * Prioritizes Stage 1 (`neck-rotation`) first so it never competes for bandwidth,
+ * then warms Stages 2-4 cleanly once Stage 1 is ready or after a short idle delay.
  */
 export function preloadMotionDemos(): void {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return
 
-  const orderedIds: MotionDemoId[] = ['neck-rotation', 'chin-tuck', 'scapular', 'lateral-tilt']
-  for (const id of orderedIds) {
-    const spec = MOTION_DEMOS[id]
-    warmImageUrl(spec.posterSrc)
-    warmImageUrl(spec.peakSrc)
-    if (spec.rightThumbSrc !== spec.peakSrc) warmImageUrl(spec.rightThumbSrc)
-    if (spec.avoidThumbSrc) warmImageUrl(spec.avoidThumbSrc)
-    void loadFilmstripImage(spec.id).catch(() => {
-      // Graceful fallback inside canvas players handles offline/network failures cleanly.
-    })
+  const stage1Promise = warmDemoSpec('neck-rotation')
+  if (restPreloadScheduled) return
+  restPreloadScheduled = true
+
+  let warmedRest = false
+  const warmRemaining = () => {
+    if (warmedRest) return
+    warmedRest = true
+    const remaining: MotionDemoId[] = ['chin-tuck', 'scapular', 'lateral-tilt']
+    for (const id of remaining) {
+      void warmDemoSpec(id)
+    }
   }
+
+  void stage1Promise.finally(warmRemaining)
+  window.setTimeout(warmRemaining, 450)
 }

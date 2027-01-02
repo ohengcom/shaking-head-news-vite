@@ -89,8 +89,8 @@ export const DISCLAIMER: BilingualText = {
 }
 
 export const SCREEN_TILT_EVIDENCE_NOTE: BilingualText = {
-  zh: '关于倾斜文字的实验边界：Firth 等（2007, J AAPOS）发现头部与文字同角度轻倾 15°–30° 时阅读速度无显著下降，但若文字旋转而头未同步跟随，或移动过程中强行读字，会诱发前庭-眼动反射（VOR）冲突与眼疲劳。因此本应用严守安全底线：任何转场/移动期间一律隐藏正文；默认使用 0° 水平静止阅读，同时提供 10°–20° 经典静态倾斜对比模式供亲身体验。',
-  en: 'Evidence boundary on tilted text: Firth et al. (2007, J AAPOS) found reading speed did not significantly drop when head and text tilted together at 15°–30°, whereas orientation mismatch or reading moving text triggers vestibulo-ocular reflex (VOR) conflict and eyestrain. Therefore body text is strictly hidden during all movement transitions; 0° horizontal static reading is the default, with an opt-in 10°–20° static Classic Tilt comparison mode.',
+  zh: '关于倾斜文字的实验边界：Firth 等（2007, J AAPOS）发现头部与文字同角度轻倾时阅读速度无显著下降，但若文字旋转而头未同步跟随，或移动过程中强行读字，会诱发前庭-眼动反射（VOR）冲突与眼疲劳。因此本应用严守安全底线：任何转场/移动期间一律隐藏正文；第 4 步耳朵贴肩默认支持 10°–45°（默认 ±45°）静态同步旋转体验，同时提供 0° 全程水平阅读模式随时一键切换对比。',
+  en: 'Evidence boundary on tilted text: Firth et al. (2007, J AAPOS) found reading speed did not significantly drop when head and text tilted together, whereas orientation mismatch or reading moving text triggers vestibulo-ocular reflex (VOR) conflict and eyestrain. Therefore body text is strictly hidden during all movement transitions; Stage 4 defaults to ±45° (adjustable 10°–45°) static synchronized tilt, with a one-click 0° Always Level comparison mode.',
 }
 
 export const BIBLIOGRAPHY: Record<string, AuthoritySource> = {
@@ -328,8 +328,8 @@ export const AUTHORITY_EXERCISES: AuthorityExercise[] = [
       en: '5–10 reps per full set (3 calm reps per 3-min micro-break)',
     },
     routineDoseNote: {
-      zh: '微休息配方：5 秒呼气保持 + 3 秒放松 × 3 轮（约 26 秒），视线直视正前方可同步阅读短新闻。',
-      en: 'Micro-break dose: 5s exhale hold + 3s release × 3 reps (~26s), performed effortlessly while reading straight ahead.',
+      zh: '微休息配方：4 秒准备 +（5 秒呼气保持 + 4 秒放松）× 3 轮（共 31 秒），配合真人写实棚拍示范与耳肩对齐辅助线跟练。',
+      en: 'Micro-break dose: 4s setup + (5s exhale hold + 4s release) × 3 reps (31s), guided by a breath-synced photorealistic studio demonstration.',
     },
     breathing: {
       zh: '保持时缓慢延长呼气（约 5 秒），切勿憋气，有助降低上斜方肌紧张。',
@@ -394,8 +394,8 @@ export const AUTHORITY_EXERCISES: AuthorityExercise[] = [
       en: '2 rounds per side (4 concise brief headlines)',
     },
     routineDoseNote: {
-      zh: '微休息配方：3 秒慢转引导（隐藏正文）→ 11 秒停稳 0° 水平读 → 2 秒回正，左右交替各 2 轮。',
-      en: 'Micro-break dose: 3s guided turn (text hidden) → 11s settled 0° reading hold → 2s re-center, 2 rounds each side.',
+      zh: '微休息配方：4 秒真人慢转引导（隐藏正文）→ 10 秒停稳 0° 水平读（伴随静止姿势参考）→ 3 秒回正，左右交替各 2 轮（共 68 秒）。',
+      en: 'Micro-break dose: 4s guided studio turn (text hidden) → 10s settled 0° reading hold → 3s re-center, 2 rounds each side (68s).',
     },
     breathing: {
       zh: '保持时自由呼吸（Mayo 原话：Breathe freely as you hold each stretch），切勿憋气或弹震。',
@@ -460,8 +460,8 @@ export const AUTHORITY_EXERCISES: AuthorityExercise[] = [
       en: '1 round per side (swappable via one-click Replace in the stage)',
     },
     routineDoseNote: {
-      zh: '微休息配方：3 秒侧倾引导（隐藏正文）→ 11 秒停稳读（默认 0° 水平，经典对比模式可设 10°–20° 静态倾斜）→ 2 秒回正。',
-      en: 'Micro-break dose: 3s tilt cue (text hidden) → 11s settled hold (0° default, or 10°–20° static tilt in Classic Comparison mode) → 2s re-center.',
+      zh: '微休息配方：4 秒真人侧倾引导（隐藏正文）→ 10 秒停稳读（默认 ±45° 静态同步旋转，支持 10°–45° 调节或 0° 水平对比）→ 3 秒回正（共 34 秒）。',
+      en: 'Micro-break dose: 4s guided studio tilt (text hidden) → 10s settled hold (±45° default static tilt, adjustable 10°–45° or 0° level) → 3s re-center (34s).',
     },
     breathing: {
       zh: '保持时平稳缓慢呼气，让对侧肩膀顺势更沉下来。',
@@ -526,8 +526,8 @@ export const AUTHORITY_EXERCISES: AuthorityExercise[] = [
       en: '5–10 reps per full set (3 calm reps in micro-break)',
     },
     routineDoseNote: {
-      zh: '微休息配方：5 秒呼气夹紧 + 3 秒放松 × 3 轮（约 26 秒），坐姿无器械、可边读新闻边做。',
-      en: 'Micro-break dose: 5s exhale squeeze + 3s release × 3 reps (~26s), equipment-free while reading straight ahead.',
+      zh: '微休息配方：4 秒准备 +（5 秒呼气夹紧 + 4 秒放松）× 3 轮（共 31 秒），配合真人写实背面棚拍示范与脊柱中线辅助提示。',
+      en: 'Micro-break dose: 4s setup + (5s exhale squeeze + 4s release) × 3 reps (31s), guided by a breath-synced posterior studio demonstration.',
     },
     breathing: {
       zh: '呼气时轻轻向后下收肩胛，避免耸肩或憋气。',
@@ -860,8 +860,8 @@ export const SCIENCE_PRINCIPLES: SciencePrinciple[] = [
       en: 'Visual Anchors Guide the Head; Read Only When Settled',
     },
     body: {
-      zh: '眼动研究表明 ±15°–18° 内人往往只动眼球不动头（EOR，Stahl 1999/2001），而阅读移动文字会诱发 VOR 眩晕冲突。因此我们在显示器两侧远端引导慢转头、转场期严格隐藏正文，头停稳后才呈现 0° 水平清晰文字（同时提供 10°–20° 经典静态倾斜对比）。',
-      en: 'Eye-head studies (Stahl 1999/2001) show targets within ±15°–18° trigger eye-only shifts, while reading moving text creates VOR conflict. We place anchors toward monitor edges, hide text during all transitions, and present crisp settled headlines (0° default, with opt-in 10°–20° static comparison).',
+      zh: '眼动研究表明 ±15°–18° 内人往往只动眼球不动头（EOR，Stahl 1999/2001），而阅读移动文字会诱发 VOR 眩晕冲突。因此我们在显示器两侧远端引导慢转头、转场期严格隐藏正文并播放真人跟练示范，头停稳后才呈现清晰静止正文（第 4 步支持 10°–45° 静态同步侧倾与 0° 水平对比）。',
+      en: 'Eye-head studies (Stahl 1999/2001) show targets within ±15°–18° trigger eye-only shifts, while reading moving text creates VOR conflict. We place anchors toward monitor edges, hide text during all transitions behind photorealistic form guides, and present crisp settled headlines (Stage 4 supports 10°–45° static tilt or 0° level).',
     },
     sourceIds: ['stahl1999', 'stahl2001', 'plos_eor', 'vision_rot', 'firth2007'],
   },

@@ -61,11 +61,11 @@ describe('NeckLabStage UI', () => {
     expect(stageCard).toHaveAttribute('data-tilt-deg', '0')
   })
 
-  it('opens settings dialog with ±45° side tilt default and opens zero-camera privacy dialog', () => {
+  it('opens settings dialog with ±45° side tilt default and opens zero-camera privacy dialog', async () => {
     renderStage()
 
     fireEvent.click(screen.getByTestId('btn-open-settings'))
-    const classicBtn = screen.getByTestId('mode-classic-tilt')
+    const classicBtn = await screen.findByTestId('mode-classic-tilt')
     expect(classicBtn.textContent).toContain('±45°')
 
     fireEvent.click(screen.getByTestId('mode-scientific'))
@@ -73,7 +73,7 @@ describe('NeckLabStage UI', () => {
     expect(classicBtn.textContent).toContain('±45°')
 
     fireEvent.click(screen.getByTestId('btn-privacy-shield'))
-    expect(screen.getByTestId('privacy-dialog')).toBeInTheDocument()
+    expect(await screen.findByTestId('privacy-dialog')).toBeInTheDocument()
   })
 
   it('renders photorealistic breath-synced canvas demo players for Chin Tuck and Scapular Retraction', () => {

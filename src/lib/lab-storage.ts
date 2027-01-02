@@ -256,7 +256,8 @@ export function loadCachedBrief(lang: BriefLanguage, nowMs = Date.now()): BriefA
     }
 
     const ttlMs = lang === 'zh' ? ZH_CLIENT_CACHE_TTL_MS : EN_CLIENT_CACHE_TTL_MS
-    if (nowMs - record.savedAt >= ttlMs) {
+    const ageMs = nowMs - record.savedAt
+    if (ageMs < 0 || ageMs >= ttlMs) {
       return null
     }
 

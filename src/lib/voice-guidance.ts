@@ -393,12 +393,18 @@ class VoiceGuidanceEngine {
     const synth = this.getSynth()
     if (!synth) return false
     if (synth.speaking || synth.pending) return true
+    // If Chromium dropped `onend` after speech finished, stop gating immediately.
+    if (this.hasUtteranceStarted) {
+      this.isUtteranceActive = false
+      this.hasUtteranceStarted = false
+      return false
+    }
     // If the OS synthesizer never actually started speaking within 800ms, don't hold transitions.
-    if (!this.hasUtteranceStarted && now - this.speakRequestedAtMs > 800) {
+    if (now - this.speakRequestedAtMs > 800) {
       this.isUtteranceActive = false
       return false
     }
-    return this.hasUtteranceStarted || now - this.speakRequestedAtMs <= 800
+    return true
   }
 
   /** Call inside a user gesture to load available voices and clear stale speech queues. */

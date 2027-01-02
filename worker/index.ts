@@ -1,11 +1,13 @@
-import { Hono } from 'hono'
-import packageJson from '../package.json'
+import { Hono, type Context } from 'hono'
 import type { BriefLanguage } from '@/src/types/brief'
 import { getBriefData, type BriefWorkerEnv } from './brief'
 import { checkMemoryRateLimit, getClientIpKey, tryConsumeRefreshCooldown } from './rate-limit'
 
+declare const __APP_VERSION__: string | undefined
+
 type CloudflareCacheStorage = CacheStorage & { default: Cache }
 
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '2027.1.3'
 const REFRESH_COOLDOWN_MS = 30_000
 const PRIMARY_BROWSER_TTL_SECONDS = 15 * 60
 const PRIMARY_EDGE_TTL_SECONDS = 30 * 60
@@ -49,6 +51,19 @@ function toMutableResponse(response: Response): Response {
   })
 }
 
+function scheduleBackground(
+  c: Context<{ Bindings: BriefWorkerEnv }>,
+  task: Promise<unknown>
+): void {
+  const safeTask = task.catch(() => undefined)
+  try {
+    c.executionCtx.waitUntil(safeTask)
+  } catch {
+    // Direct app.fetch() calls in tests without an ExecutionContext.
+    void safeTask
+  }
+}
+
 function isNonProduction(env: BriefWorkerEnv): boolean {
   return env.NODE_ENV === 'development' || env.NODE_ENV === 'test'
 }
@@ -60,6 +75,16 @@ app.use('/api/*', async (c, next) => {
   c.res = toMutableResponse(c.res)
   c.res.headers.set('x-content-type-options', 'nosniff')
   c.res.headers.set('referrer-policy', 'strict-origin-when-cross-origin')
+  c.res.headers.set('x-frame-options', 'DENY')
+  c.res.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains')
+  c.res.headers.set(
+    'permissions-policy',
+    'camera=(), microphone=(), geolocation=(), display-capture=()'
+  )
+  c.res.headers.set(
+    'content-security-policy',
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+  )
 })
 
 app.get('/api/healthz', (c) => {
@@ -67,7 +92,7 @@ app.get('/api/healthz', (c) => {
     {
       ok: true,
       service: 'shaking-head-news-cloudflare',
-      version: packageJson.version,
+      version: APP_VERSION,
     },
     200,
     { 'cache-control': 'no-store' }
@@ -114,9 +139,19 @@ app.get('/api/brief', async (c) => {
     } else {
       refreshThrottled = true
     }
-  } else if (edgeCache) {
+  }
+
+  // Serve warm edge cache for normal requests AND throttled refresh requests so a
+  // cold isolate never bypasses Edge Cache or re-extends stale edge TTLs.
+  if (!allowRefresh && edgeCache) {
     const cached = await edgeCache.match(cacheKey)
     if (cached) {
+      if (refreshThrottled) {
+        const throttledResp = toMutableResponse(cached)
+        throttledResp.headers.set('cache-control', 'no-store')
+        throttledResp.headers.set('x-refresh-cooldown', '1')
+        return throttledResp
+      }
       return cached
     }
   }
@@ -140,9 +175,9 @@ app.get('/api/brief', async (c) => {
 
     const response = Response.json(payload, { status: 200, headers })
 
-    // Warm/update Cloudflare edge cache asynchronously for non-empty briefs
-    // (including healthy forced refreshes so subsequent visitors get fresh data).
-    if (edgeCache && !isEmptyOrStaticFallback) {
+    // Only write to Edge Cache when fresh data was fetched (or on a genuine edge miss),
+    // never extending edge TTL from throttled isolate-memory responses.
+    if (edgeCache && !isEmptyOrStaticFallback && !refreshThrottled) {
       const edgeHeaders = new Headers({
         'content-type': 'application/json; charset=utf-8',
         'cache-control': payload.fallbackUsed
@@ -154,7 +189,7 @@ app.get('/api/brief', async (c) => {
         status: 200,
         headers: edgeHeaders,
       })
-      c.executionCtx.waitUntil(edgeCache.put(cacheKey, cacheableResponse).catch(() => undefined))
+      scheduleBackground(c, edgeCache.put(cacheKey, cacheableResponse))
     }
 
     return response

@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignoreDependencies": ["tailwindcss"],
+  "ignoreDependencies": ["tailwindcss", "@fontsource-variable/noto-sans"],
   "project": ["src/**/*.{ts,tsx}", "worker/**/*.ts", "tests/**/*.{ts,tsx}"]
 }

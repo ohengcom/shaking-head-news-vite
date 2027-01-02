@@ -35,21 +35,22 @@ class SoundCueEngine {
     }
   }
 
-  private playTone(
+  /** Suspend audio hardware gently when routine returns to idle. */
+  public suspend(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return
+    void this.ctx.suspend().catch(() => {})
+  }
+
+  private scheduleOscillator(
+    ctx: AudioContext,
     freqHz: number,
     options: {
       delaySec?: number
       durationSec?: number
       peakGain?: number
       type?: OscillatorType
-    } = {}
-  ): void {
-    const ctx = this.getContext()
-    if (!ctx) return
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {})
     }
-
+  ): void {
     const delay = options.delaySec ?? 0
     const duration = options.durationSec ?? 0.75
     const peakGain = options.peakGain ?? 0.06
@@ -72,6 +73,29 @@ class SoundCueEngine {
 
     osc.start(now)
     osc.stop(now + duration + 0.04)
+  }
+
+  private playTone(
+    freqHz: number,
+    options: {
+      delaySec?: number
+      durationSec?: number
+      peakGain?: number
+      type?: OscillatorType
+    } = {}
+  ): void {
+    const ctx = this.getContext()
+    if (!ctx) return
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(() => {
+          this.scheduleOscillator(ctx, freqHz, options)
+        })
+        .catch(() => {})
+      return
+    }
+    this.scheduleOscillator(ctx, freqHz, options)
   }
 
   /** Warm ascending double note when starting a 3-minute routine. */

@@ -116,8 +116,8 @@ export function ScienceGuideClient() {
         <div className="rounded-2xl border border-[hsl(var(--secondary)/0.25)] bg-[hsl(var(--secondary)/0.06)] p-4 text-xs leading-relaxed text-[hsl(var(--foreground))] sm:text-sm">
           <strong className="font-semibold text-[hsl(var(--secondary))]">
             {isZh
-              ? '关于“0° 水平读 vs 10°–20° 倾斜读”的实验边界：'
-              : 'On 0° Level vs. 10°–20° Tilted Reading: '}
+              ? '关于“0° 水平读 vs 10°–45° 侧倾读”的实验边界：'
+              : 'On 0° Level vs. 10°–45° Side-Tilt Reading: '}
           </strong>
           {SCREEN_TILT_EVIDENCE_NOTE[language]}
         </div>

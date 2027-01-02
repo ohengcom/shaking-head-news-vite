@@ -4,6 +4,9 @@
  * Supported in Desktop Chrome / Edge 116+ and Firefox 151+ under HTTPS/localhost.
  * Always opt-in (strictly triggered by an explicit user click). Gracefully falls back
  * to subtle document.title countdown in unsupported browsers (e.g., Safari).
+ *
+ * Styled in Zen Editorial Paper / Ink tokens and constructed strictly via DOM APIs
+ * (zero innerHTML for Trusted Types & strict CSP compatibility).
  */
 
 import type { Language } from '@/src/types/brief'
@@ -61,7 +64,7 @@ export async function openPipCompanion(
   try {
     pipWin = await window.documentPictureInPicture.requestWindow({
       width: 288,
-      height: 122,
+      height: 124,
     })
   } catch {
     return null
@@ -75,34 +78,35 @@ export async function openPipCompanion(
   style.textContent = `
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
       display: flex;
       align-items: center;
       justify-content: center;
       min-height: 100vh;
       padding: 10px;
-      background: #f5f9fc;
-      color: #0f172a;
+      background: #f8f7f3;
+      color: #24221e;
       user-select: none;
     }
     body.dark {
-      background: #0b1220;
-      color: #f1f5f9;
+      background: #121519;
+      color: #efede8;
     }
     .pill {
       width: 100%;
       border-radius: 16px;
-      border: 1px solid rgba(148, 163, 184, 0.28);
-      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(130, 122, 106, 0.22);
+      background: #fefdfa;
       padding: 11px 13px;
-      box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.18);
+      box-shadow: 0 10px 24px -10px rgba(34, 30, 22, 0.14);
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
     body.dark .pill {
-      background: rgba(17, 26, 44, 0.94);
-      border-color: rgba(148, 163, 184, 0.22);
+      background: #191d22;
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.48);
     }
     .row {
       display: flex;
@@ -113,22 +117,22 @@ export async function openPipCompanion(
     .label {
       font-size: 11px;
       font-weight: 700;
-      color: #0d9488;
-      letter-spacing: 0.02em;
+      color: #1b6b50;
+      letter-spacing: 0.015em;
     }
-    body.dark .label { color: #34d399; }
+    body.dark .label { color: #52c19c; }
     .time {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
       font-variant-numeric: tabular-nums;
       font-size: 20px;
-      font-weight: 800;
+      font-weight: 700;
     }
     .sub {
       font-size: 11.5px;
-      color: #475569;
-      line-height: 1.3;
+      color: #6b665d;
+      line-height: 1.35;
     }
-    body.dark .sub { color: #94a3b8; }
+    body.dark .sub { color: #a8a49c; }
     .actions {
       display: flex;
       gap: 6px;
@@ -136,24 +140,24 @@ export async function openPipCompanion(
     button {
       flex: 1;
       border: 0;
-      border-radius: 10px;
+      border-radius: 999px;
       padding: 6px 10px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 600;
       cursor: pointer;
       transition: opacity 0.15s ease;
     }
     button:hover { opacity: 0.9; }
     .btn-primary {
-      background: #0c7c59;
-      color: #ffffff;
+      background: #1b6b50;
+      color: #fefdfa;
     }
     body.dark .btn-primary {
-      background: #1fc790;
-      color: #07121e;
+      background: #52c19c;
+      color: #121519;
     }
     .btn-ghost {
-      background: rgba(148, 163, 184, 0.16);
+      background: rgba(130, 122, 106, 0.14);
       color: inherit;
     }
   `
@@ -161,31 +165,42 @@ export async function openPipCompanion(
 
   const root = doc.createElement('div')
   root.className = 'pill'
-  root.innerHTML = `
-    <div class="row">
-      <span class="label" id="pip-label"></span>
-      <span class="time" id="pip-time"></span>
-    </div>
-    <div class="sub" id="pip-sub"></div>
-    <div class="actions">
-      <button type="button" class="btn-primary" id="pip-start"></button>
-      <button type="button" class="btn-ghost" id="pip-snooze">+5m</button>
-    </div>
-  `
+
+  const row = doc.createElement('div')
+  row.className = 'row'
+  const labelEl = doc.createElement('span')
+  labelEl.className = 'label'
+  const timeEl = doc.createElement('span')
+  timeEl.className = 'time'
+  row.appendChild(labelEl)
+  row.appendChild(timeEl)
+
+  const subEl = doc.createElement('div')
+  subEl.className = 'sub'
+
+  const actions = doc.createElement('div')
+  actions.className = 'actions'
+  const startBtn = doc.createElement('button')
+  startBtn.type = 'button'
+  startBtn.className = 'btn-primary'
+  const snoozeBtn = doc.createElement('button')
+  snoozeBtn.type = 'button'
+  snoozeBtn.className = 'btn-ghost'
+  snoozeBtn.textContent = '+5m'
+  actions.appendChild(startBtn)
+  actions.appendChild(snoozeBtn)
+
+  root.appendChild(row)
+  root.appendChild(subEl)
+  root.appendChild(actions)
   doc.body.appendChild(root)
 
-  const labelEl = doc.getElementById('pip-label')
-  const timeEl = doc.getElementById('pip-time')
-  const subEl = doc.getElementById('pip-sub')
-  const startBtn = doc.getElementById('pip-start')
-  const snoozeBtn = doc.getElementById('pip-snooze')
-
-  startBtn?.addEventListener('click', () => {
+  startBtn.addEventListener('click', () => {
     window.focus()
     callbacks.onStartBreak()
   })
 
-  snoozeBtn?.addEventListener('click', () => {
+  snoozeBtn.addEventListener('click', () => {
     callbacks.onSnooze5Min()
   })
 
@@ -200,41 +215,29 @@ export async function openPipCompanion(
   const update = (state: PipCompanionState) => {
     if (closed || pipWin.closed) return
     doc.body.classList.toggle('dark', state.isDark)
-    if (labelEl) {
-      labelEl.textContent =
+    labelEl.textContent =
+      state.language === 'zh'
+        ? state.isDue
+          ? '微休息时间到'
+          : '桌面颈眼微休息'
+        : state.isDue
+          ? 'Time for a break'
+          : 'Desktop Neck Break'
+    timeEl.textContent = formatMinSec(state.remainingSeconds)
+    if (state.isDue) {
+      subEl.textContent =
         state.language === 'zh'
-          ? state.isDue
-            ? '微休息时间到'
-            : '桌面颈眼微休息'
-          : state.isDue
-            ? 'Time for a break'
-            : 'Desktop Neck Break'
+          ? '给脖子放个 3 分钟小假吧'
+          : 'Give your neck a calm 3-minute break.'
+    } else if (state.isDueSoon) {
+      subEl.textContent =
+        state.language === 'zh' ? '即将到点 · 准备停下手头工作' : 'Almost due · finish your thought'
+    } else {
+      subEl.textContent =
+        state.language === 'zh' ? '距下次 3 分钟微休息' : 'Until next 3-min micro-break'
     }
-    if (timeEl) {
-      timeEl.textContent = formatMinSec(state.remainingSeconds)
-    }
-    if (subEl) {
-      if (state.isDue) {
-        subEl.textContent =
-          state.language === 'zh'
-            ? '给脖子放个 3 分钟小假吧'
-            : 'Give your neck a calm 3-minute break.'
-      } else if (state.isDueSoon) {
-        subEl.textContent =
-          state.language === 'zh'
-            ? '即将到点 · 准备停下手头工作'
-            : 'Almost due · finish your thought'
-      } else {
-        subEl.textContent =
-          state.language === 'zh' ? '距下次 3 分钟微休息' : 'Until next 3-min micro-break'
-      }
-    }
-    if (startBtn) {
-      startBtn.textContent = state.language === 'zh' ? '立即开始' : 'Start Now'
-    }
-    if (snoozeBtn) {
-      snoozeBtn.textContent = state.language === 'zh' ? '+5 分钟' : '+5 min'
-    }
+    startBtn.textContent = state.language === 'zh' ? '立即开始' : 'Start Now'
+    snoozeBtn.textContent = state.language === 'zh' ? '+5 分钟' : '+5 min'
   }
 
   update(initialState)

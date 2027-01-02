@@ -18,7 +18,8 @@ import { useTheme } from '@/src/components/theme-provider'
 import { Button } from '@/src/components/ui/button'
 import { useI18n } from '@/src/lib/i18n'
 import { cn } from '@/src/lib/utils'
-import packageJson from '../../package.json'
+
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '2027.1.3'
 
 function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -351,7 +352,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span>{t('footerMadeWith')}</span>
                 <span aria-hidden="true">·</span>
                 <span className="shn-num text-xs text-[hsl(var(--muted-foreground))]">
-                  v{packageJson.version}
+                  v{APP_VERSION}
                 </span>
               </div>
               <p>{t('nonMedicalNotice')}</p>

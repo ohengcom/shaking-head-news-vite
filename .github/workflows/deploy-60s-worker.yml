@@ -36,7 +36,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
     steps:
-      - name: Validate Cloudflare secrets
+      - name: Validate Cloudflare secrets and allowed repository
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "Missing secret: CLOUDFLARE_API_TOKEN"
@@ -46,11 +46,16 @@ jobs:
             echo "Missing secret: CLOUDFLARE_ACCOUNT_ID"
             exit 1
           fi
+          TARGET_REPO="${{ inputs.repository || 'ohengcom/60s' }}"
+          if [ "$TARGET_REPO" != "ohengcom/60s" ]; then
+            echo "Untrusted repository blocked: $TARGET_REPO"
+            exit 1
+          fi
 
       - name: Checkout 60s repository
         uses: actions/checkout@v6
         with:
-          repository: ${{ inputs.repository || 'ohengcom/60s' }}
+          repository: ohengcom/60s
           ref: ${{ inputs.ref || 'main' }}
 
       - name: Setup pnpm
@@ -67,6 +72,9 @@ jobs:
 
       - name: Build full 60s Worker
         run: pnpm run cf:build
+
+      - name: Dry-run 60s Worker deployment
+        run: pnpm exec cf deploy --prebuilt --dry-run
 
       - name: Deploy full 60s Worker to Cloudflare
         run: pnpm exec cf deploy --prebuilt --force

@@ -56,6 +56,12 @@ jobs:
             exit 1
           fi
 
+      - name: Check formatting, unused code and security audit
+        run: |
+          npm run format:check
+          npm run lint:unused
+          npm audit --omit=dev --audit-level=high
+
       - name: Validate and build Vite + Cloudflare output
         run: npm run check
 

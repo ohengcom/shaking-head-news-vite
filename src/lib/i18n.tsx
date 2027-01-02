@@ -28,7 +28,7 @@ const MESSAGES = {
       '面向固定电脑显示器的 3 分钟循证微休息实验室：视觉靶点引头动、停稳后读每日 60s / BBC 简报、结合深层颈肌激活与 20 秒真离屏远眺。',
     aboutCard1Title: '循证设计与安全红线',
     aboutCard1Body:
-      '动作与剂量溯源 Mayo Clinic、Cleveland Clinic、NHS、AOA、OSHA、Cochrane 与 JOSPT 公开指南；转场期一律隐藏正文、刻意排除 360° 甩头与仰头看天花板，并支持 0° 水平与 10°–20° 静态倾斜对比。',
+      '动作与剂量溯源 Mayo Clinic、Cleveland Clinic、NHS、AOA、OSHA、Cochrane 与 JOSPT 公开指南；转场期一律隐藏正文、刻意排除 360° 甩头与仰头看天花板，并支持 ±45°（10°–45° 可调）侧倾同步与 0° 全程水平对比。',
     aboutCard2Title: 'Cloudflare Free Plan 极致高承载',
     aboutCard2Body:
       '前端页面与资源 100% 走 Workers Static Assets（0 Worker 请求、免费不限量）；双语 `/api/brief` 依托自托管 60s Service Binding、Edge Cache API 与浏览器三级缓存，免登录免数据库即可在免费额度下服务数万日活用户。',
@@ -79,7 +79,7 @@ const MESSAGES = {
       'A 3-minute evidence-based micro-break lab for fixed desktop monitors: visual anchors guide slow neck turns & deep cervical activation, settled headlines keep eyes comfortable, closing with a true 20s eyes-off-screen far gaze.',
     aboutCard1Title: 'Evidence & Safety Red Lines',
     aboutCard1Body:
-      'Every drill cites Mayo Clinic, Cleveland Clinic, NHS, AOA, OSHA, Cochrane, or JOSPT. Text is strictly hidden during transitions; fast 360° neck circles and ceiling hyperextension are excluded; 0° level vs. 10°–20° static tilt can be compared side by side.',
+      'Every drill cites Mayo Clinic, Cleveland Clinic, NHS, AOA, OSHA, Cochrane, or JOSPT. Text is strictly hidden during transitions; fast 360° neck circles and ceiling hyperextension are excluded; ±45° (10°–45° adjustable) static tilt vs. 0° level can be compared side by side.',
     aboutCard2Title: 'Built for Cloudflare Free Plan Scale',
     aboutCard2Body:
       'All pages and assets serve directly from Workers Static Assets (0 Worker requests, free and unlimited). Bilingual `/api/brief` combines a self-hosted 60s Service Binding, Edge Cache API, and browser localStorage caching to serve tens of thousands of daily visitors on the Free plan.',

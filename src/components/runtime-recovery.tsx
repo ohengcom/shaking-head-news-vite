@@ -39,8 +39,8 @@ function looksLikeHashedAssetUrl(url: string): boolean {
   }
 }
 
-function canHardReloadNow(): boolean {
-  if (typeof sessionStorage === 'undefined') return true
+export function canHardReloadNow(): boolean {
+  if (typeof sessionStorage === 'undefined') return false
   try {
     const now = Date.now()
     const raw = sessionStorage.getItem(RELOAD_STATE_KEY)
@@ -60,7 +60,7 @@ function canHardReloadNow(): boolean {
     )
     return true
   } catch {
-    return true
+    return false
   }
 }
 

@@ -12,16 +12,24 @@ export interface ParsedFeed {
   items: ParsedFeedItem[]
 }
 
+const FEED_XML_PARSER = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  trimValues: true,
+  cdataPropName: '__cdata',
+  processEntities: false,
+})
+
 const BLOCK_HTML_TAG_REGEX =
   /<\/?(?:address|article|aside|blockquote|body|br|caption|dd|details|div|dl|dt|figcaption|figure|footer|form|h[1-6]|head|header|hr|html|li|main|nav|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)(?:\s[^>]*)?\/?>/gi
 
 const INLINE_HTML_TAG_REGEX =
-  /<\/?(?:a|abbr|audio|b|bdi|bdo|button|cite|code|col|colgroup|data|del|dfn|em|font|i|iframe|img|input|ins|kbd|label|link|map|mark|meta|noscript|picture|q|rp|rt|ruby|s|samp|select|small|source|span|strong|sub|sup|svg|time|title|u|var|video|wbr)(?:\s[^>]*)?\/?>/gi
+  /<\/?(?:a|abbr|audio|b|bdi|bdo|button|cite|code|col|colgroup|data|del|dfn|em|embed|font|i|iframe|img|input|ins|kbd|label|link|map|mark|meta|noscript|object|picture|q|rp|rt|ruby|s|samp|select|small|source|span|strong|sub|sup|svg|template|time|title|u|var|video|wbr)(?:\s[^>]*)?\/?>/gi
 
 export function decodeHtmlEntities(input: string): string {
   const withoutCdata = input
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
 
   const unescaped = withoutCdata
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
@@ -44,7 +52,7 @@ export function decodeHtmlEntities(input: string): string {
     .replace(/&amp;/g, '&')
 
   return unescaped
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<(script|style|template)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(BLOCK_HTML_TAG_REGEX, ' ')
     .replace(INLINE_HTML_TAG_REGEX, '')
@@ -69,7 +77,12 @@ function sanitizeFeedLink(raw: string, baseUrl: string): string {
   if (!trimmed) return ''
   try {
     const resolved = new URL(trimmed, baseUrl)
-    if (resolved.protocol === 'https:' || resolved.protocol === 'http:') {
+    if (resolved.username || resolved.password) return ''
+    if (resolved.protocol === 'https:') {
+      return resolved.toString()
+    }
+    if (resolved.protocol === 'http:') {
+      resolved.protocol = 'https:'
       return resolved.toString()
     }
     return ''
@@ -206,15 +219,7 @@ export function parseFeedXml(
   fallbackUrl = 'https://example.com',
   maxItems = 12
 ): ParsedFeed {
-  const parser = new XMLParser({
-    ignoreAttributes: false,
-    attributeNamePrefix: '@_',
-    trimValues: true,
-    cdataPropName: '__cdata',
-    processEntities: false,
-  })
-
-  const doc = parser.parse(xml) as Record<string, unknown>
+  const doc = FEED_XML_PARSER.parse(xml) as Record<string, unknown>
 
   // RSS 2.0
   const rss = doc.rss as Record<string, unknown> | undefined

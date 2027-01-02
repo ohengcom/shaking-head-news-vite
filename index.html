@@ -8,6 +8,7 @@
       name="description"
       content="Desktop Neck Lab v2 — 面向桌面固定显示器的 3 分钟循证颈眼微休息实验室，由 Cloudflare Workers 与静态资源边缘驱动。"
     />
+    <link rel="canonical" href="https://sn.oheng.com/" />
     <meta property="og:title" content="摇头新闻 · Desktop Neck Lab" />
     <meta
       property="og:description"
@@ -21,30 +22,13 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://sn.oheng.com/og-image.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="alternate icon" type="image/png" href="/icons/ytkxw.png" />
+    <link rel="alternate icon" type="image/png" sizes="192x192" href="/icons/ytkxw-192.png" />
     <link rel="apple-touch-icon" href="/icons/ytkxw.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f5ef" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121519" />
     <title>摇头新闻 · Desktop Neck Lab</title>
-    <script>
-      ;(function () {
-        try {
-          var stored = localStorage.getItem('theme')
-          var theme =
-            stored === 'light' || stored === 'dark'
-              ? stored
-              : window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light'
-          if (theme === 'dark') {
-            document.documentElement.classList.add('dark')
-          }
-        } catch (error) {
-          /* localStorage unavailable; fall back to light theme */
-        }
-      })()
-    </script>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

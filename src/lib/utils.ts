@@ -9,11 +9,10 @@ export function sanitizeExternalUrl(raw: string | undefined | null): string {
   if (!raw) return ''
   const trimmed = raw.trim()
   if (!trimmed) return ''
-  if (trimmed.startsWith('//')) {
-    return `https:${trimmed}`
-  }
+  const candidate = trimmed.startsWith('//') ? `https:${trimmed}` : trimmed
   try {
-    const parsed = new URL(trimmed)
+    const parsed = new URL(candidate)
+    if (parsed.username || parsed.password) return ''
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
       return parsed.toString()
     }

@@ -2,14 +2,14 @@
  * Bilingual brief aggregator for Cloudflare Workers Free Plan.
  *
  * - `zh`: Self-hosted `60s` Worker via Cloudflare Service Binding (`SIXTY_S_API`)
- *   with optional external URL override and silent fallback to static mirrors
+ *   with optional external URL override and fallback to static mirrors
  *   (`cdn.jsdelivr.net` -> `raw.githubusercontent.com`) across Shanghai date offsets.
- * - `en`: BBC Top Stories RSS with silent fallback to NPR Top News RSS through
+ * - `en`: BBC Top Stories RSS with fallback to NPR Top News RSS through
  *   SSRF-safe HTTPS fetching and bounded streaming XML parsing.
  *
- * Uses bounded isolate LRU cache + 1-hour stale-while-error fallback +
- * in-flight single-flight coalescing so upstream Workers & RSS hosts stay
- * protected under traffic spikes.
+ * Stores ONLY plain settled JSON values in isolate memory (never cross-request
+ * active I/O Promises, preserving workerd IoContext request isolation) with
+ * 1-hour stale-while-error fallback and bounded total wall-clock deadlines.
  */
 
 import type { BriefApiResponse, BriefItem, BriefLanguage, BriefProvider } from '@/src/types/brief'
@@ -28,8 +28,10 @@ export interface BriefWorkerEnv {
 }
 
 const SERVICE_BINDING_ORIGIN = 'https://sixty-s-api.internal'
-const WORKER_TIMEOUT_MS = 5_000
-const UPSTREAM_TIMEOUT_MS = 6_000
+const WORKER_TIMEOUT_MS = 4_500
+const MIRROR_TIMEOUT_MS = 3_500
+const MIRROR_TOTAL_BUDGET_MS = 10_000
+const RSS_TIMEOUT_MS = 5_000
 const MAX_JSON_BYTES = 256 * 1024 // 256 KiB
 const MAX_RSS_BYTES = 1024 * 1024 // 1 MiB
 
@@ -58,8 +60,8 @@ interface CacheEntry {
   value: BriefApiResponse
 }
 
+// Plain JSON cache only — never store active I/O Promises across requests in workerd.
 const memoryCache = new Map<string, CacheEntry>()
-const inFlight = new Map<string, Promise<BriefApiResponse>>()
 
 type JsonRecord = Record<string, unknown>
 
@@ -73,12 +75,32 @@ function asString(value: unknown): string {
   return ''
 }
 
+function redactHost(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    return `${parsed.origin}${parsed.pathname}`
+  } catch {
+    return 'invalid-url'
+  }
+}
+
 function normalizeHttpsUrl(raw: unknown): string {
   const value = asString(raw).trim()
   if (!value) return ''
-  if (value.startsWith('//')) return `https:${value}`
-  if (value.startsWith('http://')) return `https://${value.slice('http://'.length)}`
-  return value.startsWith('https://') ? value : ''
+  const candidate = value.startsWith('//')
+    ? `https:${value}`
+    : value.startsWith('http://')
+      ? `https://${value.slice('http://'.length)}`
+      : value
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      return ''
+    }
+    return parsed.toString()
+  } catch {
+    return ''
+  }
 }
 
 function stripLeadingIndex(text: string): string {
@@ -135,7 +157,6 @@ export function getShanghaiDateParts(
 
 export function clearBriefCaches(): void {
   memoryCache.clear()
-  inFlight.clear()
 }
 
 function readFreshCache(key: string): BriefApiResponse | null {
@@ -189,28 +210,26 @@ async function resolveCached(
     if (cached) return cached
   }
 
-  const existing = inFlight.get(cacheKey)
-  if (existing) return existing
-
-  const promise = (async () => {
-    try {
-      const value = await loader()
-      if (value.items.length > 0) {
-        writeCache(cacheKey, value, ttlMs)
-      }
-      return value
-    } catch (error) {
-      const stale = readStaleCache(cacheKey)
-      if (stale) return stale
-      throw error
-    }
-  })()
-
-  inFlight.set(cacheKey, promise)
   try {
-    return await promise
-  } finally {
-    inFlight.delete(cacheKey)
+    const value = await loader()
+    if (value.items.length > 0) {
+      writeCache(cacheKey, value, ttlMs)
+    }
+    return value
+  } catch (error) {
+    const stale = readStaleCache(cacheKey)
+    if (stale) {
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          message: 'Serving stale isolate brief cache after upstream failure',
+          cacheKey,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      )
+      return stale
+    }
+    throw error
   }
 }
 
@@ -333,6 +352,7 @@ async function fetchChineseBriefFromWorker(
 
 async function fetchChineseBriefFromMirrors(): Promise<BriefApiResponse> {
   const candidates = [0, -1, -2].map((offset) => getShanghaiDateParts(offset))
+  const deadlineMs = Date.now() + MIRROR_TOTAL_BUDGET_MS
 
   for (const candidate of candidates) {
     const mirrors: Array<{ provider: 'jsdelivr' | 'github-raw'; url: string }> = [
@@ -347,10 +367,14 @@ async function fetchChineseBriefFromMirrors(): Promise<BriefApiResponse> {
     ]
 
     for (const mirror of mirrors) {
+      const remainingMs = deadlineMs - Date.now()
+      if (remainingMs <= 300) {
+        throw new Error('Static mirror fallback budget exhausted')
+      }
       try {
         const { response } = await safeFetchHttps(mirror.url, {
           headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+          signal: AbortSignal.timeout(Math.min(MIRROR_TIMEOUT_MS, remainingMs)),
         })
         const parsed = parseDaily60sEnvelope(
           await fetchJsonBounded(response),
@@ -358,8 +382,17 @@ async function fetchChineseBriefFromMirrors(): Promise<BriefApiResponse> {
           candidate
         )
         if (parsed) return parsed
-      } catch {
-        // Continue to next mirror or previous Shanghai day offset.
+      } catch (error) {
+        console.warn(
+          JSON.stringify({
+            level: 'warn',
+            message: 'Static 60s mirror fallback attempt failed',
+            provider: mirror.provider,
+            date: candidate.iso,
+            url: redactHost(mirror.url),
+            error: error instanceof Error ? error.message : String(error),
+          })
+        )
       }
     }
   }
@@ -375,8 +408,14 @@ async function fetchChineseBriefRaw(
     try {
       const fromWorker = await fetchChineseBriefFromWorker(env, refresh)
       if (fromWorker) return fromWorker
-    } catch {
-      // Silently fall back to static mirrors.
+    } catch (error) {
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          message: 'Primary 60s Worker fetch failed; falling back to static mirrors',
+          error: error instanceof Error ? error.message : String(error),
+        })
+      )
     }
   }
 
@@ -399,7 +438,7 @@ async function fetchEnglishBriefRaw(): Promise<BriefApiResponse> {
           Accept:
             'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, text/plain;q=0.5',
         },
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        signal: AbortSignal.timeout(RSS_TIMEOUT_MS),
       })
 
       if (!response.ok) {
@@ -440,6 +479,15 @@ async function fetchEnglishBriefRaw(): Promise<BriefApiResponse> {
         }
       }
     } catch (error) {
+      console.warn(
+        JSON.stringify({
+          level: 'warn',
+          message: 'English RSS brief source failed',
+          provider: candidate.provider,
+          url: redactHost(candidate.url),
+          error: error instanceof Error ? error.message : String(error),
+        })
+      )
       lastError = error
     }
   }

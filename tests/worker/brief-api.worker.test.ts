@@ -2,12 +2,17 @@ import { SELF } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
 
 describe('Cloudflare Worker /api/brief & /api/healthz', () => {
-  it('serves /api/healthz with no-store and hardening headers', async () => {
+  it('serves /api/healthz with no-store and full hardening headers', async () => {
     const res = await SELF.fetch('https://sn.oheng.com/api/healthz')
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
     expect(res.headers.get('x-content-type-options')).toBe('nosniff')
     expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin')
+    expect(res.headers.get('x-frame-options')).toBe('DENY')
+    expect(res.headers.get('strict-transport-security')).toContain('max-age=31536000')
+    expect(res.headers.get('content-security-policy')).toContain("default-src 'none'")
+    expect(res.headers.get('permissions-policy')).toContain('camera=()')
+    expect(res.headers.get('permissions-policy')).toContain('display-capture=()')
 
     const body = (await res.json()) as { ok: boolean; service: string; version: string }
     expect(body.ok).toBe(true)
@@ -20,6 +25,7 @@ describe('Cloudflare Worker /api/brief & /api/healthz', () => {
     expect(first.status).toBe(200)
     expect(first.headers.get('cache-control')).toContain('s-maxage=1800')
     expect(first.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(first.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
 
     const payload = (await first.json()) as {
       ok: boolean
@@ -45,7 +51,7 @@ describe('Cloudflare Worker /api/brief & /api/healthz', () => {
     expect(cachedPayload.items).toHaveLength(4)
   })
 
-  it('enforces 30s per-lang refresh cooldown and per-IP 429 rate limiting', async () => {
+  it('enforces 30s per-lang refresh cooldown (serving no-store warm cache) and per-IP 429 rate limiting', async () => {
     const headers = { 'cf-connecting-ip': '203.0.113.55' }
 
     const r1 = await SELF.fetch('https://sn.oheng.com/api/brief?lang=zh&refresh=1', { headers })
@@ -55,6 +61,7 @@ describe('Cloudflare Worker /api/brief & /api/healthz', () => {
 
     const r2 = await SELF.fetch('https://sn.oheng.com/api/brief?lang=zh&refresh=1', { headers })
     expect(r2.status).toBe(200)
+    expect(r2.headers.get('cache-control')).toBe('no-store')
     expect(r2.headers.get('x-refresh-cooldown')).toBe('1')
 
     // Exhaust the 6 req/60s per-IP quota.

@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { CheckCircle2, Wind, XCircle } from 'lucide-react'
 import { MotionDemoPlayer } from '@/src/components/lab/motion-demo-player'
 import { MOTION_DEMOS, computeMotionRatio } from '@/src/lib/motion-demos'
@@ -30,6 +31,7 @@ export function ScapularRetractionDemoPlayer({
   const isZh = language === 'zh'
   const isExhale = breathPhase === 'exhale'
   const demo = MOTION_DEMOS.scapular
+  const arrowId = `shn-sc-arrow-${useId().replace(/:/g, '')}`
 
   const squeezeRatio = computeMotionRatio(breathPhase, breathProgress, reducedMotion)
   const squeezed = squeezeRatio > 0.72
@@ -43,7 +45,7 @@ export function ScapularRetractionDemoPlayer({
     <svg viewBox="0 0 480 270" className="block h-full w-full" aria-hidden="true" focusable="false">
       <defs>
         <marker
-          id="shn-sc-arrow"
+          id={arrowId}
           viewBox="0 0 10 10"
           refX="8"
           refY="5"
@@ -87,7 +89,7 @@ export function ScapularRetractionDemoPlayer({
           stroke="#1B6B50"
           strokeWidth="2.1"
           strokeLinecap="round"
-          markerEnd="url(#shn-sc-arrow)"
+          markerEnd={`url(#${arrowId})`}
         />
         <line
           x1="322"
@@ -97,7 +99,7 @@ export function ScapularRetractionDemoPlayer({
           stroke="#1B6B50"
           strokeWidth="2.1"
           strokeLinecap="round"
-          markerEnd="url(#shn-sc-arrow)"
+          markerEnd={`url(#${arrowId})`}
         />
         <g transform="translate(18, 86)">
           <rect
@@ -133,7 +135,7 @@ export function ScapularRetractionDemoPlayer({
           stroke="#1B6B50"
           strokeWidth="2.6"
           strokeLinecap="round"
-          markerEnd="url(#shn-sc-arrow)"
+          markerEnd={`url(#${arrowId})`}
         />
         <line
           x1="338"
@@ -143,7 +145,7 @@ export function ScapularRetractionDemoPlayer({
           stroke="#1B6B50"
           strokeWidth="2.6"
           strokeLinecap="round"
-          markerEnd="url(#shn-sc-arrow)"
+          markerEnd={`url(#${arrowId})`}
         />
       </g>
 

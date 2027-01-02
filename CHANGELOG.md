@@ -7,6 +7,19 @@ Release versions use the date-based `YYYY.M.D` format.
 
 ## [Unreleased]
 
+## [2027.1.3] - 2027-01-02 (Best-Practice Hardening, Architecture Refactor & Asset Slimming)
+
+### Security & Reliability
+
+- **Worker `IoContext` Isolation & Throttled Refresh Fix (`worker/brief.ts`, `worker/index.ts`)**: Removed cross-request module-level `inFlight` Promise coalescing (preventing `workerd` cross-request I/O errors and `forceRefresh` shadowing), routed throttled `refresh=1` requests through warm Edge Cache without extending stale TTLs, added structured JSON fallback warnings with a bounded 10s mirror deadline, and guarded `executionCtx.waitUntil`.
+- **Full Strict CSP & API Hardening (`public/_headers`, `public/theme-init.js`, `worker/index.ts`)**: Extracted pre-paint theme script into `/theme-init.js`, enforced full `Content-Security-Policy` (`default-src 'self'; script-src 'self'; ...`), added `display-capture=()` to `Permissions-Policy`, and mirrored full security headers on `/api/*`.
+- **Rate Limiter, URL Sanitizer & Runtime Guards (`worker/rate-limit.ts`, `worker/rss.ts`, `src/lib/utils.ts`, `src/components/runtime-recovery.tsx`)**: Normalized IPv6 clients to `/64` with 75% batch eviction, hoisted singleton `XMLParser`, rejected malformed/credentialed `//` URLs, prevented reload loops when `sessionStorage` is blocked, fixed Chromium dropped-`onend` voice gating (`voice-guidance.ts`), chained `AudioContext.resume()` before scheduling chimes (`sound-cues.ts`), and handled negative clock skew in `lab-storage.ts`.
+
+### Performance & Engineering
+
+- **Font & Asset Slimming (`src/main.tsx`, `public/icons/`)**: Scoped `@fontsource-variable/noto-sans` to `latin.css` and dropped the ~4.7 MB eager CJK webfont bundle in favor of native OS CJK UI stacks; compressed `ytkxw.png` (`356.6 KB → 86.3 KB`) + added `192×192` maskable icon; replaced default `package.json` imports with compile-time `__APP_VERSION__`.
+- **Modular `NeckLabStage` & React 19 Purity (`src/hooks/use-routine-clock.ts`, `lab-top-bar.tsx`, `lab-footer.tsx`, `lab-dialogs.tsx`)**: Extracted pure `useRoutineClock`, memoized header/footer chrome to eliminate 60fps full-tree re-renders, lazy-loaded dialogs and demo players, prioritized Stage 1 preloading, aligned Document PiP styling to Zen Editorial tokens (zero `innerHTML`), split `tsconfig.app.json`/`tsconfig.worker.json`, enabled `@typescript-eslint/no-floating-promises`, hardened GitHub Actions workflows, and synchronized clinical copy to `±45° / 190s`.
+
 ## [2027.1.2] - 2027-01-01 (Stage 1 Neck Rotation & Stage 4 Lateral Tilt Photorealistic Studio Demos)
 
 ### Added

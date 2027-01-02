@@ -1,13 +1,20 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cloudflareTest } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
+const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as {
+  version: string
+}
 const isWindows = process.platform === 'win32'
 
 export default defineConfig({
   ...(isWindows ? { cacheDir: 'C:/temp/shaking-head-news-vite/vitest-worker-cache' } : {}),
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+  },
   plugins: [
     cloudflareTest({
       main: './worker/index.ts',
